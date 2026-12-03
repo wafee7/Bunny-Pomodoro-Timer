@@ -3,7 +3,7 @@ title: "Bunny Pomodoro Timer"
 github: "https://github.com/wafee7/Bunny-Pomodoro-Timer"
 description: "A Multi-Functional Study Timer To Help Interacting While Studying, Keep Me Up, Set Timers For Me And Being A Playful Friend Of Me "
 created_at: "2026-12-02"
-total_time: "7h"
+total_time: "11h 18m"
 ---
 
 # December 2, 2026: # Prepared The Files For My Hardware Project
@@ -33,6 +33,23 @@ Image Of Doing Today's Work:
 
 Started At: 02/12/2026
 
-**Total time spent: 5h**
+**Total time spent: 4h**
 
+# December 3, 2026 (entry 2): Designed The 3d Printable Files
+<!-- fabricate:entry 4525 -->
 
+So I've never been to 3d print before so making it was a whole new experience and I was facing so much issue doing this. But somehow I did it. I made my pencil sketch to .stl files to make them 3d printable. I designed outer shells which includes 'Back Shell' 'Front Shell' and 2 optional switches if I needed any while making the project. I was very careful while doing this process as there is a matter of measurements of the board and etc. I designed my 3d printable files in tinkercad.com . I finalized My design work by completing this and this process was both fun and complex after all.
+I also Realized that for using that specific board I don't need Kicad files to Design anything so I deleted kicad files. 
+Pictures Of The task:
+![](https://fabricate.hackclub-assets.com/b422b858218a8db00c5301c70c4c3a09359b30ebd585486aec6a058fae0f7616/image-png/Screenshot%20%28554%29.png)
+![](https://fabricate.hackclub-assets.com/43c640866325bb525b03716b2517c83c5cd3edfada5a7a2623d012205a2f84aa/image-png/Screenshot%20%28555%29.png)
+![](https://fabricate.hackclub-assets.com/9c6055e493bddbd75111d06ca0aaea8994734e048db66f9bf3e58d8ec3be7da3/image-png/Screenshot%20%28556%29.png)
+![](https://fabricate.hackclub-assets.com/e4aae6ce3404750d69e38cb520e3e658ca7a987dce9e27057da30b2742758bc6/image-png/Screenshot%20%28560%29.png)
+![](https://fabricate.hackclub-assets.com/95ada545acae690eaac77353f71ec8649d4db82bf10b0ee060cad79de015910f/image-png/Screenshot%20%28561%29.png)
+![](https://fabricate.hackclub-assets.com/13fafbe1f476049a637806d35148d8caea765a307b98349f07fe576502ddef46/image-png/Screenshot%20%28562%29.png)
+![](https://fabricate.hackclub-assets.com/2010d3453ea933fed74251dc52763c11813d50141af4cdb9b29e84ca79cd3969/image-png/Screenshot%20%28563%29.png)
+![](https://fabricate.hackclub-assets.com/4ca1874effc1afc90d8882021e530ba0bc95d80ae514e381742ce4e7a95e7bcf/image-png/Screenshot%20%28564%29.png)
+
+Created on: 03/12/2026
+
+**Total time spent: 5h 18m**
