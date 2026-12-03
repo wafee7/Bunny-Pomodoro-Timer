@@ -3,7 +3,7 @@ title: "Bunny Pomodoro Timer"
 github: "https://github.com/wafee7/Bunny-Pomodoro-Timer"
 description: "A Multi-Functional Study Timer To Help Interacting While Studying, Keep Me Up, Set Timers For Me And Being A Playful Friend Of Me "
 created_at: "2026-12-02"
-total_time: "2h"
+total_time: "7h"
 ---
 
 # December 2, 2026: # Prepared The Files For My Hardware Project
@@ -21,4 +21,18 @@ Photos Of My Today's Work:
 Created At: 02/12/2026
 
 **Total time spent: 2h**
+
+# December 3, 2026: Designed Prototype
+<!-- fabricate:entry 4484 -->
+
+Today I tried doing a Raw design of my project. I 1stly imagined how it should look like which capabilities it should have etc. so I started gathering informations about boards and I've seen that there is a board named ESP32-S3 which have built in display and Type-C programming system. So as a beginner I should start with it as its have no critical setup. then I look into its measurement and started to build my exterior design by doing sketch. Then I got An idea to add a battery in this timer so i started looking for mini rechargable batteries but they were too expensive I've planned to add ad-in battery later and continued my exterior Design work. I've thinked of many designs but finalized one and For now it ws the most exciting work so far.
+Image Of Doing Today's Work:
+![](https://fabricate.hackclub-assets.com/350fb74abb07344cd171a72b192867b24662ce793d04953b68a55b869ce3a609/image-png/Screenshot%20%28547%29.png)
+![](https://fabricate.hackclub-assets.com/76de79cefba6d4da1f2770c31f2d2c941e696d3a7122d46ecf87a202cc61e273/image-jpeg/WhatsApp%20Image%202026-12-03%20at%2012.33.37%20PM%20%281%29.jpeg)
+![](https://fabricate.hackclub-assets.com/b78d97d917a5dd5bd1f7dd07c815e49652747e0170573947b345833aebf0a027/image-jpeg/WhatsApp%20Image%202026-12-03%20at%2012.33.37%20PM.jpeg)
+
+Started At: 02/12/2026
+
+**Total time spent: 5h**
+
 
