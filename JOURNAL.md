@@ -3,7 +3,7 @@ title: "Bunny Pomodoro Timer"
 github: "https://github.com/wafee7/Bunny-Pomodoro-Timer"
 description: "A Multi-Functional Study Timer To Help Interacting While Studying, Keep Me Up, Set Timers For Me And Being A Playful Friend Of Me "
 created_at: "2026-12-02"
-total_time: "11h 18m"
+total_time: "12h 18m"
 ---
 
 # December 2, 2026: # Prepared The Files For My Hardware Project
@@ -53,3 +53,18 @@ Pictures Of The task:
 Created on: 03/12/2026
 
 **Total time spent: 5h 18m**
+
+# December 4, 2026: Updated The Shells
+<!-- fabricate:entry 4626 -->
+
+Today I look closely to my shells and outers that will be 3d printed and watched that the measurement will cover up the corners of the board. then I again checked the actual board size and resized my shells and BOM
+Created on: 04/12/2026
+Photos Of Today's Work:
+![](https://fabricate.hackclub-assets.com/9a22b3f2b617bf78249041a01b03593773ac1db7a73ce32e98ae6ef740eec730/image-png/Screenshot%20%28577%29.png)
+![](https://fabricate.hackclub-assets.com/c128150a0e2a1f33163f273efe43bc3c1ec3ab3cac2fc8b2665e772acff8b0e4/image-png/Screenshot%20%28578%29.png)
+![](https://fabricate.hackclub-assets.com/b8b6caf49280425d59b9e4369761f862b45d8ebc9838801779128f3d6450ba12/image-png/Screenshot%20%28572%29.png)
+![](https://fabricate.hackclub-assets.com/f2d396f782db45db5a8e5c281836c7a7157879bed37f9ad382b4954be16731d6/image-png/Screenshot%20%28573%29.png)
+![](https://fabricate.hackclub-assets.com/d86f5fc01225cfa124d0ae25409f785e9faf02401b7d3ead7f8d41141f25907f/image-png/Screenshot%20%28574%29.png)
+![](https://fabricate.hackclub-assets.com/014c5cb5e58cbc823663f1d8af63bca855eeb16d02189303a33630548673e963/image-png/Screenshot%20%28575%29.png)
+
+**Total time spent: 1h**
