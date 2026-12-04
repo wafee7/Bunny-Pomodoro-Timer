@@ -3,7 +3,7 @@ title: "Bunny Pomodoro Timer"
 github: "https://github.com/wafee7/Bunny-Pomodoro-Timer"
 description: "A Multi-Functional Study Timer To Help Interacting While Studying, Keep Me Up, Set Timers For Me And Being A Playful Friend Of Me "
 created_at: "2026-12-02"
-total_time: "12h 18m"
+total_time: "13h 36m"
 ---
 
 # December 2, 2026: # Prepared The Files For My Hardware Project
@@ -68,3 +68,19 @@ Photos Of Today's Work:
 ![](https://fabricate.hackclub-assets.com/014c5cb5e58cbc823663f1d8af63bca855eeb16d02189303a33630548673e963/image-png/Screenshot%20%28575%29.png)
 
 **Total time spent: 1h**
+
+# December 4, 2026 (entry 2): Changed CAD Programme
+<!-- fabricate:entry 4662 -->
+
+Today my project design was returned because fabricate doesn't allow Tinkercad So I shifted to Onshape and rebuilded my design. It was not that hard to redesign because I have experience before So I made it in a very short time. Also I added project file links into an .md file Inside Shells For 3d Print Folder. I Hope it works This Time
+Created on: 04/12/2026
+Pictures of the work:
+![](https://fabricate.hackclub-assets.com/2064280e9080f3618e08202a17959cf3e69ccbd878eed03dda21fa2f85693387/image-png/Screenshot%20%28594%29.png)
+![](https://fabricate.hackclub-assets.com/dd6289a889d756ab87f1e6bfe327f56c8a61977daac5a2af60f2bbc5a15b5cff/image-png/Screenshot%20%28595%29.png)
+![](https://fabricate.hackclub-assets.com/03265f3f54ebf0e201b658abe4635be366d0789eea85d458badf24621ca4be4a/image-png/Screenshot%20%28596%29.png)
+![](https://fabricate.hackclub-assets.com/2e3a4ad52f51b01a23bf3894d6857c1725ee720ccba3a835e29ab42f06aeff88/image-png/Screenshot%20%28597%29.png)
+![](https://fabricate.hackclub-assets.com/1323567a918935a3f1b56f1848c16e5827a366bcae09987bb5bda9649f4bcb29/image-png/Screenshot%20%28598%29.png)
+![](https://fabricate.hackclub-assets.com/ec266d077ede844a42ef9410a3a42c53e1551f91e7ac7f0b9a9eb820ee2fef7e/image-png/Screenshot%20%28599%29.png)
+![](https://fabricate.hackclub-assets.com/ba42693b92632a2368041ea08c4eed237705b28ce6994aee021e55a24bbeb5e1/image-png/Screenshot%20%28600%29.png)
+
+**Total time spent: 1h 18m**
