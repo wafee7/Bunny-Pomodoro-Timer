@@ -3,7 +3,7 @@ title: "Bunny Pomodoro Timer"
 github: "https://github.com/wafee7/Bunny-Pomodoro-Timer"
 description: "A Multi-Functional Study Timer To Help Interacting While Studying, Keep Me Up, Set Timers For Me And Being A Playful Friend Of Me "
 created_at: "2026-12-02"
-total_time: "13h 36m"
+total_time: "15h 36m"
 ---
 
 # December 2, 2026: # Prepared The Files For My Hardware Project
@@ -84,3 +84,18 @@ Pictures of the work:
 ![](https://fabricate.hackclub-assets.com/ba42693b92632a2368041ea08c4eed237705b28ce6994aee021e55a24bbeb5e1/image-png/Screenshot%20%28600%29.png)
 
 **Total time spent: 1h 18m**
+
+# December 5, 2026: Designed A Simulator And Tested Firmware
+<!-- fabricate:entry 4719 -->
+
+I didn't get funding yet so I can't get any board. So to test my Firmware I build A Board simulation where I can upload my Firmware and the virtual board will flash and work like a real board. I Was Very happy to see my Project live for the 1st time even after being virtual.
+Picture of today's work:
+![](https://fabricate.hackclub-assets.com/9d4689e2cdc9d1cf6d9884b92c01d604cd1a7a1dbc4419ff050974e6154d95d3/image-png/Screenshot%20%28607%29.png)
+![](https://fabricate.hackclub-assets.com/7ed41c4d27160886d76aa9503b6cc2e2540add876cf8c9bd0326ca1851c9e403/image-png/Screenshot%20%28608%29.png)
+![](https://fabricate.hackclub-assets.com/5be2dae6d1dd84112b1828a3b547965f047ece16abd7e5b3a139fe1babdff66a/image-png/Screenshot%20%28609%29.png)
+![](https://fabricate.hackclub-assets.com/3c399ecead3327e61d516c4997f596dc6d831cc1ab6b5e365b766afadb0df89a/image-png/Screenshot%20%28610%29.png)
+![](https://fabricate.hackclub-assets.com/5e034f0645f47fd4966020a82a4e74ccbe2ba38141ea615060d9ce0ce9c6cca0/image-png/Screenshot%20%28611%29.png)
+
+Created On: 05/12/2026
+
+**Total time spent: 2h**
