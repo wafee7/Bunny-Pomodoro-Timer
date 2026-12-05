@@ -1,6 +1,6 @@
 /*
- * Bunny / Tamagotchi Pomodoro & Table Clock for ESP32-S3 2.8" TFT (320x240 Landscape)
- * Compatible with ESP32-S3 TFT Simulator & TFT_eSPI Touch
+ * Tama Desk Clock OS for ESP32-S3 2.8" TFT (320x240 Landscape)
+ * Procedural 64x64 Pixel Pet + Full-Width Clock/Alarm + Timer + Stopwatch + Ask AI + BT Music
  */
 
 #include <Arduino.h>
@@ -10,137 +10,162 @@
 // ===================== USER CONFIGURATION =====================
 const char* WIFI_SSID     = "Salim";
 const char* WIFI_PASSWORD = "physics1st2nd";
-const char* OPENROUTER_API_KEY = "YOUR_OPENROUTER_API_KEY";
+const char* OPENROUTER_API_KEY = "my_api_key";
 const char* OPENROUTER_MODEL   = "openrouter/free";
 
 #define TFT_BL_PIN 45
 
 TFT_eSPI tft = TFT_eSPI();
 
-// ===================== THEME COLORS (RGB565) =====================
+// ===================== THEME & PET PALETTE (RGB565) =====================
 int darkMode = 1;
-uint16_t colBg      = 0x10A3;
-uint16_t colCard    = 0x18E5;
-uint16_t colAccent  = 0xFD79;
-uint16_t colAccent2 = 0x867D;
-uint16_t colText    = 0xFFFF;
-uint16_t colSub     = 0xAD55;
-uint16_t colBtn     = 0x2968;
-uint16_t colBtnTxt  = 0xFFFF;
+uint16_t colBg      = 0x0842;
+uint16_t colCard    = 0x10C5;
+uint16_t colAccent  = 0xF518; // Pink
+uint16_t colAccent2 = 0x9F1E; // Cyan
+uint16_t colText    = 0xF79F;
+uint16_t colSub     = 0x8C95;
+uint16_t colBtn     = 0x1928;
+uint16_t colBtnTxt  = 0xE75F;
+
+const uint16_t PC_OUT    = 0x28E7; // #2b1f3d
+const uint16_t PC_BASE   = 0xF518; // #f2a3c0
+const uint16_t PC_SHADE  = 0xDC15; // #d983a8
+const uint16_t PC_LIGHT  = 0xFE5B; // #ffc9dc
+const uint16_t PC_BELLY  = 0xA75E; // #a6e8f2
+const uint16_t PC_BELLYS = 0x7E5B; // #7fc9da
+const uint16_t PC_INNER  = 0xFEBC; // #ffd6e4
+const uint16_t PC_LIME   = 0xBF69; // #b8ee4a
+const uint16_t PC_YELLOW = 0xF72D; // #f5e66a
+const uint16_t PC_CYAN   = 0x9F1E; // #9fe3f0
+const uint16_t PC_BLUSH  = 0xF393; // #f0709a
+const uint16_t PC_WHITE  = 0xFFFF;
+const uint16_t PC_RED    = 0xFA6D; // #ff4d6d
+const uint16_t PC_TONGUE = 0xFBD3; // #ff7b9c
+const uint16_t PC_BG     = 0x0021; // #05070d
+const uint16_t PC_SHADOW = 0x10C5; // #141a2e
+const uint16_t PC_ORANGE = 0xFD49; // #ffa94d
+const uint16_t PC_STAR1  = 0x8C99; // #8a93c8
+const uint16_t PC_STAR2  = 0x298B; // #2c3358
 
 // ===================== APP STATE =====================
-// Modes: 0 = TAMA (Full Screen), 1 = CLOCK, 2 = POMO, 3 = STOPWATCH, 4 = ASK
+// Modes: 0 = TAMA HOME, 1 = CLOCK, 2 = TIMER, 3 = STOPWATCH, 4 = ASK AI, 5 = BT MUSIC
 int currentMode = 0;
 int is24Hour = 0;
 int brightnessLevels[4] = {65, 140, 210, 255};
 int brightnessIdx = 2;
+int menuOpen = 0;
 
-// Clock state
+// Clock & Alarm state
 unsigned long lastSecTick = 0;
-int curHour = 13;
-int curMin  = 50;
+int curHour = 1;
+int curMin  = 22;
 int curSec  = 0;
-int curDay  = 4;
+int curDay  = 5;
 int curMonth = 12;
-int curWday = 5; // Fri
+int curWday = 6; // Sat
+int alarmOn = 0;
+int alarmHour = 7;
+int alarmMin = 30;
+int alarmFiredMin = -1;
 
-// Pomodoro state (0 = FOCUS, 1 = SHORT BREAK, 2 = LONG BREAK)
-int pomoPhase = 0;
-int pomoRunning = 0;
-int pomoFocusMin = 25;
-int pomoShortMin = 5;
-int pomoLongMin  = 15;
-int pomoSecondsLeft = 1500;
-int pomoCompleted = 0;
-unsigned long lastPomoTick = 0;
+// Timer (Focus / Break)
+int tmMode = 0; // 0 = Focus, 1 = Break
+int tmRunning = 0;
+int tmTotalSec = 1500;
+int tmRemainSec = 1500;
+int tmCycles = 0;
+unsigned long lastTmTick = 0;
 
-// Stopwatch / Custom Timer state
+// Stopwatch + Laps
 int swRunning = 0;
-int swCountdown = 0;
-int swTargetSec = 60;
 unsigned long swElapsedMs = 0;
 unsigned long swLastUpdate = 0;
 unsigned long lastSwDrawMs = 0;
-String swLapStr = "Lap: --:--.-";
+String swLaps[4] = {"", "", "", ""};
+int swLapCount = 0;
+unsigned long swLastLapMs = 0;
 
-// Q&A + Keyboard state
+// Ask AI + Keyboard
 int askKeyboardOpen = 0;
 int kbSymMode = 0;
 String askInput = "";
-String askQuestion = "Tap TYPE to ask!";
-String askAnswer = "Ask me anything about study, math, or science!";
+String askQuestion = "Hi! Ask Tama anything!";
+String askAnswer = "Ask me the time, a joke, or say timer 10!";
 int askPending = 0;
 
-// Tamagotchi animation & pet care state
-// Moods: 0=IDLE, 1=BLINK, 2=HAPPY, 3=FOCUS, 4=SLEEP, 5=THINK, 6=WRITE, 7=EAT, 8=PLAY
-int bunnyMood = 0;
-int bunnyFrame = 0;
-unsigned long lastBlinkMs = 0;
-unsigned long lastFrameMs = 0;
-unsigned long happyUntilMs = 0;
-unsigned long writeUntilMs = 0;
-unsigned long eatUntilMs = 0;
-unsigned long playUntilMs = 0;
-int showHeart = 0;
-int heartYOffset = 0;
-String bunnyMessage = "Tap me to pet!";
-unsigned long msgUntilMs = 0;
-int menuOpen = 0;
-
-// Pet RPG / Tamagotchi Stats
-int petHunger = 85;
-int petHappy  = 80;
-int petEnergy = 90;
-int petSleeping = 0;
-int petLevel = 1;
-int petXp = 0;
-int tamaX = 83;
-int tamaDir = 1; // 1 = right, -1 = left
-unsigned long lastStatTickMs = 0;
-
-// Bluetooth Phone Music Player state
+// Bluetooth Music
 int btConnected = 0;
 int btPlaying = 0;
 int btSongIdx = 0;
 int btSongPosSec = 0;
 unsigned long lastBtTickMs = 0;
-const char* BT_SONGS[4]   = { "Lofi Study Beats", "Starlight Bunny", "Midnight Coffee", "Rainy Desk Pop" };
-const char* BT_ARTISTS[4] = { "Phone · ChillHop", "Phone · TamaPop", "Phone · SynthLo", "Phone · Acoustic" };
-int BT_DUR[4] = { 195, 162, 210, 178 };
+unsigned long lastNoteMs = 0;
+const char* BT_SONGS[4]   = { "Midnight Coffee", "Pixel Rain", "Desk Lamp", "Tiny Spaceship" };
+const char* BT_ARTISTS[4] = { "Phone · SynthLo", "Phone · Chip Tides", "Phone · Quiet Hours", "Phone · Nova Kid" };
+int BT_DUR[4] = { 218, 187, 245, 162 };
 
+// ===================== 64x64 PROCEDURAL PET STATE =====================
+const int PW = 64;
+const int PG = 54;
+int buf[4096];
+int srcBuf[4096];
+
+float petHappy = 72;
+float petEnergy = 82;
+float petHunger = 28; // 0 = full, 100 = hungry
+int petSleeping = 0;
+
+float petJy = 0;
+float petVy = 0;
+float petSq = 0;
+float petLx = 0;
+float petLy = 0;
+float petTx = 0;
+float petTy = 0;
+unsigned long lookUntilMs = 0;
+
+unsigned long blinkAtMs = 2000;
+unsigned long blinkUntilMs = 0;
+unsigned long earAtMs = 5000;
+float earTwitch = 0;
+
+int petMood = 0; // 0=none, 1=love, 2=excited, 3=eat
+unsigned long moodUntilMs = 0;
+
+int ballActive = 0;
+float ballX = 8;
+float ballY = 20;
+float ballVx = 26;
+float ballVy = 0;
+unsigned long ballUntilMs = 0;
+
+int foodActive = 0;
+float foodX = 29;
+float foodY = 2;
+
+// Particles: 0=off, 1=heart, 2=smallheart, 3=z, 4=spark, 5=crumb, 6=note
+int pType[14];
+float pX[14];
+float pY[14];
+float pVx[14];
+float pVy[14];
+float pLife[14];
+float pAge[14];
+
+unsigned long lastPhysMs = 0;
+unsigned long lastDrawMs = 0;
+unsigned long lastStatMs = 0;
 unsigned long lastTouchMs = 0;
 int needFullRedraw = 1;
 int prevWifiStatus = -1;
 
-// ===================== TAMAGOTCHI PIXEL PET (22x16, Pastel Rainbow) =====================
-// 0=transparent, 1=dark eyes/nose, 2=pastel rainbow body, 3=cheek blush, 4=tail shade
-const char* TAMA_ROWS[16] = {
-  "0002200000022000000000",
-  "0022220000222200000000",
-  "0022222222222200000000",
-  "0222222222222220000000",
-  "0222222222222222000000",
-  "2222122222122222000000",
-  "2223222122232222000000",
-  "2222222222222222200000",
-  "2222222222222222200440",
-  "2222222222222222224444",
-  "2222222222222222224444",
-  "0222222222222222224440",
-  "0222222222222222244400",
-  "0022222222222222440000",
-  "0022200022200022200000",
-  "0002000002000002000000"
-};
-
-const char* HEART_ROWS[6] = {
-  "0110110",
-  "1111111",
-  "1111111",
-  "0111110",
-  "0011100",
-  "0001000"
-};
+const char* PAT_HEART[5]  = { "01010", "11111", "11111", "01110", "00100" };
+const char* PAT_SMALLH[3] = { "101", "111", "010" };
+const char* PAT_ZZ[5]     = { "111", "001", "010", "100", "111" };
+const char* PAT_SPARK[3]  = { "010", "111", "010" };
+const char* PAT_NOTE[5]   = { "0111", "0101", "0100", "1100", "1100" };
+const char* PAT_FISH[3]   = { "0011000", "1111101", "0011010" };
 
 const char* KB_ALPHA[3] = { "QWERTYUIOP", "ASDFGHJKL?", "ZXCVBNM" };
 const char* KB_SYM[3]   = { "1234567890", "+-*/=()!:,", "'\"@#$%&" };
@@ -150,11 +175,22 @@ int idiv(int a, int b) {
   return (a - (a % b)) / b;
 }
 
+float clampf(float v, float a, float b) {
+  if (v < a) return a;
+  if (v > b) return b;
+  return v;
+}
+
+String pad2(int n) {
+  if (n < 10) return "0" + String(n);
+  return String(n);
+}
+
 void setThemeColors() {
   if (darkMode) {
-    colBg = 0x10A3; colCard = 0x18E5; colAccent = 0xFD79;
-    colAccent2 = 0x867D; colText = 0xFFFF; colSub = 0xAD55;
-    colBtn = 0x2968; colBtnTxt = 0xFFFF;
+    colBg = 0x0842; colCard = 0x10C5; colAccent = 0xF518;
+    colAccent2 = 0x9F1E; colText = 0xF79F; colSub = 0x8C95;
+    colBtn = 0x1928; colBtnTxt = 0xE75F;
   } else {
     colBg = 0xFFBC; colCard = 0xFFFF; colAccent = 0xF413;
     colAccent2 = 0x5D9B; colText = 0x2945; colSub = 0x7BCF;
@@ -166,245 +202,213 @@ void applyBrightness() {
   analogWrite(TFT_BL_PIN, brightnessLevels[brightnessIdx]);
 }
 
-String pad2(int n) {
-  if (n < 10) return "0" + String(n);
-  return String(n);
+// ===================== 64x64 PIXEL BUFFER HELPERS =====================
+void pSet(float fx, float fy, uint16_t c) {
+  int x = Math.round(fx);
+  int y = Math.round(fy);
+  if (x >= 0 && y >= 0 && x < PW && y < PW) buf[y * PW + x] = c;
 }
 
-// ===================== DRAW TAMAGOTCHI PET (320x240 Landscape) =====================
-void drawSparkle(int x, int y, uint16_t col) {
-  tft.fillRect(x - 3, y, 7, 2, col);
-  tft.fillRect(x, y - 3, 2, 7, col);
+void pRect(int x, int y, int w, int h, uint16_t c) {
+  for (int j = 0; j < h; j++)
+    for (int i = 0; i < w; i++) pSet(x + i, y + j, c);
 }
 
-uint16_t tamaGradColor(int r, int c, char ch) {
-  if (ch == '1') return 0x1084;
-  if (ch == '3') return (bunnyMood == 2) ? 0xFB36 : 0xFCD6;
-  if (ch == '4') return 0x6EDF;
-  int diag = c * 2 + r;
-  if (diag < 11) return 0xAFE5; // Pastel mint green
-  if (diag < 18) return 0xFFEC; // Pastel cream yellow
-  if (diag < 25) return 0xFDD8; // Pastel peach pink
-  return 0x9F7F;                // Pastel baby blue
-}
-
-void addPetXp(int amount) {
-  petXp += amount;
-  if (petXp >= 100) {
-    petXp -= 100;
-    petLevel++;
-    happyUntilMs = millis() + 3500;
-    showHeart = 1;
-    heartYOffset = 0;
-    bunnyMessage = "LEVEL UP! Lv." + String(petLevel);
-    msgUntilMs = millis() + 3500;
-  }
-}
-
-void drawTamaSprite(int bx, int by, int sc, int yBounce, int flipX) {
-  for (int r = 0; r < 16; r++) {
-    for (int c = 0; c < 22; c++) {
-      int srcC = flipX ? (21 - c) : c;
-      char ch = TAMA_ROWS[r][srcC];
-      if (r == 5 && (srcC == 4 || srcC == 10)) {
-        if (bunnyMood == 1 || bunnyMood == 4) ch = '2';
-        else if (bunnyMood == 5) ch = '2';
-      }
-      if (bunnyMood == 5 && r == 4 && (srcC == 4 || srcC == 10)) ch = '1';
-      if ((bunnyMood == 2 || bunnyMood == 8 || bunnyMood == 9) && r == 4 && (srcC == 4 || srcC == 10)) ch = '1';
-      if ((bunnyMood == 2 || bunnyMood == 8 || bunnyMood == 9) && r == 5 && (srcC == 4 || srcC == 10)) ch = '2';
-      // Chewing / Singing mouth animation
-      if ((bunnyMood == 7 || bunnyMood == 9) && r == 6 && srcC == 7) {
-        ch = (bunnyFrame == 0) ? '1' : '3';
-      }
-      if (bunnyMood == 9 && r == 7 && srcC == 7 && bunnyFrame == 1) {
-        ch = '1';
-      }
-      if (ch == '0') continue;
-      uint16_t col = tamaGradColor(r, srcC, ch);
-      tft.fillRect(bx + c * sc, by + r * sc + yBounce, sc, sc, col);
+void pPat(const char* rows[], int nRows, int x, int y, uint16_t c) {
+  for (int j = 0; j < nRows; j++) {
+    String r = String(rows[j]);
+    for (int i = 0; i < 7; i++) {
+      if (r[i] == '1') pSet(x + i, y + j, c);
+      if (r[i] == undefined) break;
     }
   }
 }
 
-void drawStatBar(int x, int y, int w, int val, uint16_t col, const char* lbl) {
-  tft.setTextColor(colSub, colCard);
-  tft.drawString(lbl, x, y, 1);
-  tft.fillRoundRect(x + 26, y + 1, w, 7, 2, colBtn);
-  int fillW = idiv(val * w, 100);
-  if (fillW > 0) tft.fillRoundRect(x + 26, y + 1, fillW, 7, 2, col);
+void pEll(float cx, float cy, float rx, float ry, int mode, uint16_t flatCol) {
+  int y0 = Math.floor(cy - ry), y1 = Math.ceil(cy + ry);
+  int x0 = Math.floor(cx - rx), x1 = Math.ceil(cx + rx);
+  for (int y = y0; y <= y1; y++) {
+    for (int x = x0; x <= x1; x++) {
+      float dx = (x - cx) / rx, dy = (y - cy) / ry;
+      if (dx * dx + dy * dy <= 1.0) {
+        uint16_t c = flatCol;
+        if (mode == 1) c = (dy > 0.62 || dx > 0.82) ? PC_SHADE : ((-dx * 0.55 - dy * 0.85) > 0.62 ? PC_LIGHT : PC_BASE);
+        else if (mode == 2) c = (dy > 0.4) ? PC_BELLYS : PC_BELLY;
+        else if (mode == 3) c = (dy > 0.2) ? PC_SHADE : PC_BASE;
+        else if (mode == 4) c = (dx + dy > 0.4) ? PC_ORANGE : PC_YELLOW;
+        pSet(x, y, c);
+      }
+    }
+  }
 }
 
-void drawBunny() {
-  if (currentMode == 5) {
-    // BT MUSIC: Full-width starry stage on top (y=52..136, no borders!)
-    uint16_t skyCol = 0x0842;
-    tft.fillRect(0, 52, 320, 85, skyCol);
-
-    uint16_t spCol1 = (bunnyFrame == 0) ? 0xB5DF : 0x5AEB;
-    uint16_t spCol2 = (bunnyFrame == 0) ? 0x5AEB : 0xB5DF;
-    tft.fillRect(24, 62, 2, 2, spCol1);
-    tft.fillRect(292, 66, 2, 2, spCol2);
-    tft.fillRect(68, 84, 2, 2, spCol2);
-    tft.fillRect(250, 96, 2, 2, spCol1);
-    tft.fillRect(46, 114, 2, 2, spCol1);
-
-    int sc = 5; // 22 * 5 = 110x80
-    int bx = 105;
-    int by = 56;
-    int yBounce = (bunnyMood == 9) ? (bunnyFrame == 1 ? -4 : 2) : (bunnyFrame == 1 ? 2 : 0);
-    int flipX = (bunnyMood == 9) ? bunnyFrame : 0;
-    drawTamaSprite(bx, by, sc, yBounce, flipX);
-
-    if (bunnyMood == 9) {
-      int n1y = (bunnyFrame == 0) ? 56 : 48;
-      int n2y = (bunnyFrame == 0) ? 64 : 72;
-      tft.setTextColor(colAccent, skyCol);
-      tft.drawString("♪", bx - 22, n1y, 2);
-      tft.setTextColor(colAccent2, skyCol);
-      tft.drawString("♫", bx + 114, n2y, 2);
+void spawnPart(int type, float x, float y, float vx, float vy, float life) {
+  for (int i = 0; i < 14; i++) {
+    if (pType[i] == 0) {
+      pType[i] = type; pX[i] = x; pY[i] = y;
+      pVx[i] = vx; pVy[i] = vy; pLife[i] = life; pAge[i] = 0;
+      return;
     }
-    return;
   }
+}
+
+// ===================== PROCEDURAL PET RENDER =====================
+void buildPetFrame(float t) {
+  for (int i = 0; i < 4096; i++) buf[i] = -1;
+
+  int sl = petSleeping;
+  float breathe = sin(t * (sl ? 1.4 : 2.6)) * (sl ? 0.9 : 0.6);
+  float sx = 1.0 + petSq, sy = 1.0 - petSq;
+  float rx = 19.0 * sx, ry = 15.5 * sy + breathe;
+  float cx = 32.0, cy = PG - ry - petJy;
+
+  float sw = sl ? 0.4 : (btPlaying ? 1.8 : 1.0);
+  for (int i = 0; i <= 18; i++) {
+    float u = i / 18.0;
+    float tx = cx + rx - 3 + sin(u * 2.1) * 9 + sin(t * 2.8 * sw - u * 3) * 3 * u * sw;
+    float ty = cy + ry * 0.5 - u * 19;
+    uint16_t col = (u < 0.45) ? PC_SHADE : (u < 0.75 ? PC_YELLOW : PC_LIME);
+    pRect(Math.round(tx) - 1, Math.round(ty) - 1, 3, 3, col);
+  }
+
+  int hungry = (petHunger > 75);
+  float droop = sl ? 3.0 : (hungry ? 2.0 : 0.0);
+  float tw = (earTwitch > 0) ? sin(earTwitch * 40) * 1.6 : 0.0;
+  for (int s = -1; s <= 1; s += 2) {
+    float xc = cx + s * rx * 0.62;
+    float top = cy - ry - 8 + droop + (s == 1 ? tw : 0);
+    float base = cy - ry + 7;
+    for (int y = Math.round(top); y <= Math.round(base); y++) {
+      float p = (y - top) / (base - top), hw = p * 7.5, ec = xc + s * (1 - p) * 3;
+      for (int x = Math.round(ec - hw); x <= Math.round(ec + hw); x++) {
+        pSet(x, y, (s * (x - ec) > hw * 0.45) ? PC_SHADE : PC_BASE);
+      }
+    }
+  }
+
+  pEll(cx, cy, rx, ry, 1, PC_BASE);
+  pEll(cx, cy + ry * 0.52, rx * 0.46, ry * 0.3, 2, PC_BELLY);
+  pRect(Math.round(cx - 6), Math.round(cy - ry + 3.5), 2, 4, PC_LIME);
+  pRect(Math.round(cx - 1), Math.round(cy - ry + 3.5), 2, 4, PC_YELLOW);
+  pRect(Math.round(cx + 4), Math.round(cy - ry + 3.5), 2, 4, PC_CYAN);
+
+  for (int s = -1; s <= 1; s += 2) {
+    float xc = cx + s * rx * 0.62;
+    float top = cy - ry - 4 + droop + (s == 1 ? tw : 0);
+    float base = cy - ry + 3;
+    for (int y = Math.round(top); y <= Math.round(base); y++) {
+      float p = (y - top) / (base - top), hw = p * 3.6, ec = xc + s * (1 - p) * 1.5;
+      for (int x = Math.round(ec - hw); x <= Math.round(ec + hw); x++) pSet(x, y, PC_INNER);
+    }
+  }
+
+  pEll(cx - 9 * sx, cy + ry - 2, 5.5, 3.2, 3, PC_BASE);
+  pEll(cx + 9 * sx, cy + ry - 2, 5.5, 3.2, 3, PC_BASE);
+
+  for (int i = 0; i < 4096; i++) srcBuf[i] = buf[i];
+  for (int y = 0; y < PW; y++) {
+    for (int x = 0; x < PW; x++) {
+      int i = y * PW + x;
+      if (srcBuf[i] >= 0) continue;
+      if ((x > 0 && srcBuf[i - 1] >= 0) || (x < PW - 1 && srcBuf[i + 1] >= 0) ||
+          (y > 0 && srcBuf[i - PW] >= 0) || (y < PW - 1 && srcBuf[i + PW] >= 0)) {
+        buf[i] = PC_OUT;
+      }
+    }
+  }
+
+  int m = (millis() < moodUntilMs) ? petMood : 0;
+  int blinking = (millis() < blinkUntilMs);
+  int tired = (petEnergy < 20 && !sl);
+  int ek = 0;
+  if (sl) ek = 2;
+  else if (m == 1) ek = 4;
+  else if (m == 2 || m == 3 || btPlaying) ek = 3;
+  else if (blinking) ek = 1;
+  else if (tired) ek = 5;
+
+  int lx = Math.round(petLx), ly = Math.round(petLy);
+  int ey = Math.round(cy - 2) + ly, exL = Math.round(cx - 10) + lx, exR = Math.round(cx + 7) + lx;
+
+  for (int side = 0; side < 2; side++) {
+    int ex = (side == 0) ? exL : exR;
+    if (ek == 0) {
+      pRect(ex + 1, ey - 2, 2, 1, PC_OUT); pRect(ex, ey - 1, 4, 3, PC_OUT); pRect(ex + 1, ey + 2, 2, 1, PC_OUT);
+      pSet(ex + 1, ey - 1, PC_WHITE); pSet(ex + 1, ey, PC_WHITE); pSet(ex + 2, ey + 1, PC_CYAN);
+    } else if (ek == 1) pRect(ex, ey + 1, 4, 1, PC_OUT);
+    else if (ek == 2) { pSet(ex, ey, PC_OUT); pSet(ex + 1, ey + 1, PC_OUT); pSet(ex + 2, ey + 1, PC_OUT); pSet(ex + 3, ey, PC_OUT); }
+    else if (ek == 3) { pSet(ex, ey + 1, PC_OUT); pSet(ex + 1, ey, PC_OUT); pSet(ex + 2, ey, PC_OUT); pSet(ex + 3, ey + 1, PC_OUT); }
+    else if (ek == 4) { pPat(PAT_HEART, 5, ex - 1, ey - 2, PC_RED); pSet(ex, ey - 1, PC_WHITE); }
+    else if (ek == 5) { pRect(ex, ey - 1, 4, 1, PC_OUT); pRect(ex, ey, 4, 2, PC_OUT); pSet(ex + 1, ey, PC_WHITE); }
+  }
+
+  float bl = (m == 1 || m == 2 || btPlaying) ? 1.4 : 1.0;
+  pEll(cx - 14 * sx, cy + 3, 3 * bl, 1.7 * bl, 0, PC_BLUSH);
+  pEll(cx + 14 * sx, cy + 3, 3 * bl, 1.7 * bl, 0, PC_BLUSH);
+
+  int my = Math.round(cy + 3), mcx = Math.round(cx);
+  if (sl) pRect(mcx - 1, my, 3, 1, PC_OUT);
+  else if (m == 2 || (btPlaying && (Math.floor(t * 6) % 2 == 0))) { pRect(mcx - 2, my, 5, 3, PC_OUT); pRect(mcx - 1, my + 2, 3, 1, PC_TONGUE); }
+  else if (m == 3) { int o = Math.floor(t * 8) % 2; pRect(mcx - 1, my, 3, o ? 3 : 2, PC_OUT); if (o) pSet(mcx, my + 2, PC_TONGUE); }
+  else if (m == 1) { pSet(mcx - 2, my, PC_OUT); pSet(mcx - 1, my + 1, PC_OUT); pSet(mcx, my, PC_OUT); pSet(mcx + 1, my + 1, PC_OUT); pSet(mcx + 2, my, PC_OUT); pRect(mcx, my + 2, 1, 1, PC_TONGUE); }
+  else if (hungry) { pSet(mcx - 2, my + 1, PC_OUT); pSet(mcx - 1, my, PC_OUT); pSet(mcx, my, PC_OUT); pSet(mcx + 1, my, PC_OUT); pSet(mcx + 2, my + 1, PC_OUT); }
+  else { pSet(mcx - 2, my, PC_OUT); pSet(mcx - 1, my + 1, PC_OUT); pSet(mcx, my, PC_OUT); pSet(mcx + 1, my + 1, PC_OUT); pSet(mcx + 2, my, PC_OUT); }
+
+  if (ballActive) { pEll(ballX, ballY, 4, 4, 0, PC_OUT); pEll(ballX, ballY, 3, 3, 4, PC_YELLOW); pSet(ballX - 1, ballY - 1, PC_WHITE); }
+  if (foodActive) pPat(PAT_FISH, 3, Math.round(foodX), Math.round(foodY), PC_CYAN);
+  for (int i = 0; i < 14; i++) {
+    if (pType[i] == 0) continue;
+    int px = Math.round(pX[i]), py = Math.round(pY[i]);
+    if (pType[i] == 1) pPat(PAT_HEART, 5, px, py, PC_RED);
+    else if (pType[i] == 2) pPat(PAT_SMALLH, 3, px, py, PC_TONGUE);
+    else if (pType[i] == 3) pPat(PAT_ZZ, 5, px, py, PC_CYAN);
+    else if (pType[i] == 4) pPat(PAT_SPARK, 3, px, py, PC_YELLOW);
+    else if (pType[i] == 5) pSet(px, py, PC_CYAN);
+    else if (pType[i] == 6) pPat(PAT_NOTE, 5, px, py, (Math.floor(pAge[i] * 6) % 2) ? PC_CYAN : PC_BASE);
+  }
+
+  float sr = 17.0 - petJy * 0.5;
+  for (int y = 0; y < PW; y++) {
+    for (int x = 0; x < PW; x++) {
+      int i = y * PW + x;
+      if (buf[i] < 0) {
+        float dx = (x - 32.0) / sr, dy = (y - (PG + 1.5)) / 2.6;
+        buf[i] = (dx * dx + dy * dy <= 1.0) ? PC_SHADOW : PC_BG;
+      }
+    }
+  }
+  for (int k = 0; k < 14; k++) {
+    int sx0 = (k * 37 + 11) % 64, sy0 = (k * 23 + 5) % 34;
+    if (srcBuf[sy0 * PW + sx0] < 0 && buf[sy0 * PW + sx0] == PC_BG) {
+      buf[sy0 * PW + sx0] = (sin(t * 2 + k * 1.7) > 0.2) ? PC_STAR1 : PC_STAR2;
+    }
+  }
+}
+
+void blitPet(int ox, int oy, int sc) {
+  for (int y = 0; y < PW; y++) {
+    int row = y * PW, x = 0;
+    while (x < PW) {
+      int c = buf[row + x], x2 = x + 1;
+      while (x2 < PW && buf[row + x2] == c) x2++;
+      tft.fillRect(ox + x * sc, oy + y * sc, (x2 - x) * sc, sc, c);
+      x = x2;
+    }
+  }
+}
+
+// Only TAMA HOME (0) and BT MUSIC (5) draw Tama!
+void drawTama() {
+  if (currentMode != 0 && currentMode != 5) return;
+  float t = millis() / 1000.0;
+  buildPetFrame(t);
 
   if (currentMode == 0) {
-    uint16_t skyCol = petSleeping ? 0x0021 : 0x0842;
-    tft.fillRect(12, 38, 296, 128, skyCol);
-
-    uint16_t spCol1 = (bunnyFrame == 0) ? 0xB5DF : 0x5AEB;
-    uint16_t spCol2 = (bunnyFrame == 0) ? 0x5AEB : 0xB5DF;
-    if (petSleeping) { spCol1 = 0x31A6; spCol2 = 0x2104; }
-    tft.fillRect(30, 48, 3, 3, spCol1);
-    tft.fillRect(280, 52, 3, 3, spCol2);
-    tft.fillRect(62, 68, 2, 2, spCol2);
-    tft.fillRect(246, 76, 2, 2, spCol1);
-    tft.fillRect(42, 134, 2, 2, spCol1);
-    tft.fillRect(274, 138, 2, 2, spCol2);
-
-    tft.setTextColor(0xFFE0, skyCol);
-    tft.drawString("Lv." + String(petLevel), 18, 42, 1);
-
-    int sc = 6; // 22 * 6 = 132x96
-    int bx = tamaX;
-    int by = 64;
-    int yBounce = (bunnyMood == 8 || bunnyMood == 9) ? (bunnyFrame == 1 ? -6 : 2) : (bunnyFrame == 1 ? 2 : 0);
-    int flipX = (bunnyMood == 9) ? bunnyFrame : ((tamaDir > 0) ? 1 : 0);
-    drawTamaSprite(bx, by, sc, yBounce, flipX);
-
-    if (bunnyMood == 7) {
-      int fx = flipX ? (bx + 126) : (bx - 16);
-      int fy = (bunnyFrame == 0) ? 124 : 128;
-      tft.fillCircle(fx, fy, 7, 0xF800);
-      tft.fillRect(fx - 1, fy - 10, 2, 4, 0x07E0);
-    }
-
-    if (bunnyMood == 8) {
-      int ballX = flipX ? (bx + 134) : (bx - 22);
-      int ballY = (bunnyFrame == 0) ? 86 : 126;
-      tft.fillCircle(ballX, ballY, 7, 0xFFE0);
-      tft.fillCircle(ballX - 2, ballY - 2, 2, 0xFFFF);
-    }
-
-    if (showHeart) {
-      int hx = bx + 110;
-      if (hx > 280) hx = 280;
-      int hy = 58 - heartYOffset;
-      if (hy < 40) hy = 40;
-      for (int r = 0; r < 6; r++) {
-        for (int c = 0; c < 7; c++) {
-          if (HEART_ROWS[r][c] == '1') {
-            tft.fillRect(hx + c * 3, hy + r * 3, 3, 3, 0xF98C);
-          }
-        }
-      }
-    }
-
-    if (bunnyMood == 4) {
-      tft.setTextColor(0xB5DF, skyCol);
-      tft.drawString(bunnyFrame == 0 ? "zZ" : "Zz", bx + 110, 50, 2);
-    } else if (bunnyMood == 5) {
-      tft.fillRoundRect(204, 42, 62, 28, 10, 0xFFFF);
-      tft.fillCircle(198, 76, 4, 0xFFFF);
-      tft.setTextColor(0x1084, 0xFFFF);
-      tft.drawCentreString(bunnyFrame == 0 ? ". ." : "...", 235, 48, 2);
-    } else if (bunnyMood == 6) {
-      int py = (bunnyFrame == 0) ? 118 : 112;
-      tft.fillRect(256, py, 7, 20, 0xFFE0);
-      tft.fillRect(256, py - 4, 7, 4, 0xFB36);
-      tft.fillRect(258, py + 20, 3, 5, 0x1084);
-    } else if (bunnyMood == 9) {
-      // Dancing & singing musical notes
-      int n1y = (bunnyFrame == 0) ? 54 : 46;
-      int n2y = (bunnyFrame == 0) ? 62 : 70;
-      tft.setTextColor(colAccent, skyCol);
-      tft.drawString("♪", bx - 18, n1y, 2);
-      tft.setTextColor(colAccent2, skyCol);
-      tft.drawString("♫", bx + 132, n2y, 2);
-    }
+    blitPet(20, 44, 2);
     return;
   }
-
-  uint16_t skyCol = petSleeping ? 0x0021 : 0x0842;
-  tft.fillRect(12, 40, 90, 148, skyCol);
-
-  uint16_t spCol1 = (bunnyFrame == 0) ? 0xB5DF : 0x5AEB;
-  uint16_t spCol2 = (bunnyFrame == 0) ? 0x5AEB : 0xB5DF;
-  tft.fillRect(20, 48, 2, 2, spCol1);
-  tft.fillRect(88, 54, 2, 2, spCol2);
-  tft.fillRect(36, 62, 2, 2, spCol2);
-  tft.fillRect(74, 46, 2, 2, spCol1);
-
-  int bx = 14;
-  int by = 104;
-  int sc = 4; // 22 * 4 = 88x64
-  int yBounce = (bunnyMood == 9) ? (bunnyFrame == 1 ? -5 : 2) : (bunnyFrame == 1 ? 2 : 0);
-  int flipX = (bunnyMood == 9) ? bunnyFrame : 0;
-
-  drawTamaSprite(bx, by, sc, yBounce, flipX);
-
-  if (showHeart) {
-    int hx = 74;
-    int hy = 72 - heartYOffset;
-    if (hy < 44) hy = 44;
-    for (int r = 0; r < 6; r++) {
-      for (int c = 0; c < 7; c++) {
-        if (HEART_ROWS[r][c] == '1') {
-          tft.fillRect(hx + c * 2, hy + r * 2, 2, 2, 0xF98C);
-        }
-      }
-    }
-  }
-
-  if (bunnyMood == 4) {
-    tft.setTextColor(0xB5DF, skyCol);
-    tft.setTextSize(1);
-    tft.drawString(bunnyFrame == 0 ? "zZ" : "Zz", 76, 80, 1);
-  }
-  else if (bunnyMood == 5) {
-    // THINKING bubble above head
-    tft.fillRoundRect(52, 54, 42, 24, 8, 0xFFFF);
-    tft.fillCircle(48, 84, 3, 0xFFFF);
-    tft.fillCircle(42, 92, 2, 0xFFFF);
-    tft.setTextColor(0x1084, 0xFFFF);
-    String dots = (bunnyFrame == 0) ? ". ." : "...";
-    tft.drawCentreString(dots, 73, 61, 1);
-  }
-  else if (bunnyMood == 6) {
-    // WRITING: animated pencil + lines
-    int py = (bunnyFrame == 0) ? 132 : 128;
-    tft.fillRect(82, py, 5, 16, 0xFFE0);     // pencil body
-    tft.fillRect(82, py - 3, 5, 3, 0xFB36);  // eraser
-    tft.fillRect(83, py + 16, 3, 4, 0x1084); // tip
-    tft.drawLine(72, 154, 92, 154, 0x9F7F);
-    if (bunnyFrame == 1) tft.drawLine(72, 158, 86, 158, 0xAFE5);
-  }
-  else if (bunnyMood == 9) {
-    // DANCING & SINGING music notes
-    int ny = (bunnyFrame == 0) ? 74 : 68;
-    tft.setTextColor(colAccent, skyCol);
-    tft.drawString("♪", 22, ny, 2);
-    tft.setTextColor(colAccent2, skyCol);
-    tft.drawString("♫", 76, (bunnyFrame == 0) ? 68 : 74, 2);
+  if (currentMode == 5) {
+    blitPet(96, 29, 2);
   }
 }
 
@@ -421,15 +425,14 @@ void drawTopBar() {
   tft.fillRect(11, 18, 16, 2, mFg);
 
   tft.setTextColor(colAccent, colCard);
-  tft.setTextSize(1);
-  const char* modeTitles[6] = {"PET", "CLOCK", "POMO", "TIMER", "ASK AI", "MUSIC"};
+  const char* modeTitles[6] = {"PET", "CLOCK", "TIMER", "STOPWATCH", "ASK AI", "MUSIC"};
   tft.drawString("Tama · " + String(modeTitles[currentMode]), 40, 9, 1);
 
   uint16_t dotCol = (WiFi.status() == WL_CONNECTED) ? 0x2E8B : 0xFBE0;
-  tft.fillCircle(146, 14, 4, dotCol);
+  tft.fillCircle(154, 14, 4, dotCol);
   uint16_t btCol = btConnected ? 0x7DDF : 0x5AEB;
-  tft.drawString("BT", 156, 9, 1);
-  tft.fillCircle(176, 14, 3, btCol);
+  tft.drawString("BT", 164, 9, 1);
+  tft.fillCircle(184, 14, 3, btCol);
 
   tft.fillRoundRect(206, 4, 48, 20, 5, colBtn);
   tft.setTextColor(colBtnTxt, colBtn);
@@ -443,7 +446,7 @@ void drawMenuOverlay() {
   if (!menuOpen) return;
   tft.fillRoundRect(6, 32, 136, 200, 8, colCard);
   tft.drawRoundRect(6, 32, 136, 200, 8, colAccent);
-  const char* labels[6] = {"TAMA HOME", "CLOCK", "POMO TIMER", "STOPWATCH", "ASK AI", "BT MUSIC"};
+  const char* labels[6] = {"TAMA HOME", "CLOCK", "TIMER", "STOPWATCH", "ASK AI", "BT MUSIC"};
   for (int i = 0; i < 6; i++) {
     int y = 38 + i * 32;
     int active = (currentMode == i);
@@ -455,116 +458,149 @@ void drawMenuOverlay() {
   }
 }
 
-void drawBunnyCard() {
-  if (currentMode == 5) {
-    drawBunny();
-    return;
-  }
-  if (currentMode == 0) {
-    tft.fillRoundRect(8, 34, 304, 198, 10, colCard);
-    drawBunny();
-
-    tft.fillRect(12, 168, 296, 30, colCard);
-    drawStatBar(16, 170, 62, petHunger, 0xFD20, "HGR");
-    drawStatBar(116, 170, 62, petHappy, colAccent, "HAP");
-    drawStatBar(216, 170, 62, petEnergy, colAccent2, "ENG");
-
-    String msg = (millis() < msgUntilMs) ? bunnyMessage :
-                 (btPlaying ? "Singing~ ♪ ♫" :
-                 (petSleeping ? "Sleeping... zZ" :
-                 (petHunger < 30 ? "Hungry! Feed me!" :
-                 (petEnergy < 25 ? "Tired! Need nap!" :
-                 (bunnyMood == 5 ? "Thinking..." : bunnyMood == 6 ? "Writing!" : "Happy & cozy!")))));
-    tft.setTextColor(colSub, colCard);
-    tft.drawCentreString(msg, 160, 184, 1);
-
-    tft.fillRoundRect(14, 199, 68, 28, 6, 0xFD20);
-    tft.setTextColor(0x10A3, 0xFD20);
-    tft.drawCentreString("FEED", 48, 208, 1);
-
-    tft.fillRoundRect(88, 199, 68, 28, 6, colAccent2);
-    tft.setTextColor(0x10A3, colAccent2);
-    tft.drawCentreString("PLAY", 122, 208, 1);
-
-    tft.fillRoundRect(162, 199, 68, 28, 6, colAccent);
-    tft.setTextColor(0x10A3, colAccent);
-    tft.drawCentreString("PET", 196, 208, 1);
-
-    tft.fillRoundRect(236, 199, 70, 28, 6, petSleeping ? 0xFFE0 : colBtn);
-    tft.setTextColor(petSleeping ? 0x10A3 : colBtnTxt, petSleeping ? 0xFFE0 : colBtn);
-    tft.drawCentreString(petSleeping ? "WAKE" : "SLEEP", 271, 208, 1);
-    return;
-  }
-  tft.fillRoundRect(8, 34, 98, 198, 10, colCard);
-  drawBunny();
-
-  tft.fillRect(12, 194, 90, 28, colCard);
+void drawStatBar(int x, int y, int w, float val, uint16_t col, const char* lbl) {
   tft.setTextColor(colSub, colCard);
-  String msg = (millis() < msgUntilMs) ? bunnyMessage : (bunnyMood == 5 ? "Thinking..." : bunnyMood == 6 ? "Writing!" : "Tap to pet!");
-  tft.drawCentreString(msg.slice(0, 14), 57, 204, 1);
+  tft.drawString(lbl, x, y, 1);
+  tft.fillRoundRect(x + 30, y + 1, w, 7, 2, colBtn);
+  int fillW = idiv(Math.round(val) * w, 100);
+  if (fillW > 0) tft.fillRoundRect(x + 30, y + 1, fillW, 7, 2, col);
+}
+
+String getMoodLabel() {
+  if (btPlaying) return "vibing ♪";
+  if (petSleeping) return "sleeping zZz";
+  int m = (millis() < moodUntilMs) ? petMood : 0;
+  if (m == 1) return "loving it";
+  if (m == 3) return "nom nom";
+  if (m == 2) return "excited!";
+  if (petHunger > 75) return "hungry";
+  if (petEnergy < 20) return "sleepy";
+  if (petHappy > 70) return "happy";
+  if (petHappy < 30) return "bored";
+  return "chilling";
+}
+
+// TAMA HOME: NO CLOCKS SHOWN! Just Tama, mood, and stats.
+void drawHomeRightPanel() {
+  tft.fillRoundRect(160, 34, 152, 156, 10, colCard);
+  tft.setTextColor(colAccent, colCard);
+  tft.drawCentreString("T A M A", 236, 46, 2);
+
+  tft.fillRoundRect(178, 74, 116, 22, 10, colBtn);
+  tft.setTextColor(PC_YELLOW, colBtn);
+  tft.drawCentreString(getMoodLabel(), 236, 80, 1);
+
+  drawStatBar(170, 114, 96, petHappy, PC_BASE, "HAP");
+  drawStatBar(170, 136, 96, petEnergy, PC_CYAN, "ENG");
+  drawStatBar(170, 158, 96, petHunger, PC_YELLOW, "HGR");
+}
+
+void drawHomeButtons() {
+  tft.fillRoundRect(8, 198, 58, 34, 7, PC_BASE);
+  tft.setTextColor(PC_OUT, PC_BASE);
+  tft.drawCentreString("PET", 37, 210, 1);
+
+  tft.fillRoundRect(70, 198, 58, 34, 7, colBtn);
+  tft.setTextColor(colBtnTxt, colBtn);
+  tft.drawCentreString("FEED", 99, 210, 1);
+
+  tft.fillRoundRect(132, 198, 58, 34, 7, colBtn);
+  tft.drawCentreString("PLAY", 161, 210, 1);
+
+  tft.fillRoundRect(194, 198, 62, 34, 7, petSleeping ? PC_YELLOW : colBtn);
+  tft.setTextColor(petSleeping ? PC_OUT : colBtnTxt, petSleeping ? PC_YELLOW : colBtn);
+  tft.drawCentreString(petSleeping ? "WAKE" : "SLEEP", 225, 210, 1);
+
+  tft.fillRoundRect(260, 198, 52, 34, 7, colBtn);
+  tft.setTextColor(colBtnTxt, colBtn);
+  tft.drawCentreString("HOP", 286, 210, 1);
+}
+
+void drawMusicViz() {
+  if (currentMode != 5) return;
+  float t = millis() / 1000.0;
+  tft.fillRect(20, 158, 280, 16, colBg);
+  for (int i = 0; i < 16; i++) {
+    int bh = btPlaying ? (3 + Math.round(11 * abs(sin(t * 7 + i * 0.9) * cos(t * 3.5 + i * 0.4)))) : 2;
+    uint16_t vc = (i % 3 == 0) ? PC_BASE : (i % 3 == 1 ? PC_CYAN : PC_LIME);
+    tft.fillRect(24 + i * 17, 174 - bh, 12, bh, vc);
+  }
 }
 
 void drawMainContent() {
   if (currentMode == 0) {
+    drawHomeRightPanel();
     needFullRedraw = 0;
     return;
   }
+
   if (currentMode == 5) {
-    // BT MUSIC: borderless top PAIR pill + borderless player underneath Tama
-    uint16_t skyCol = 0x0842;
-    tft.fillRect(0, 29, 320, 23, skyCol);
-    uint16_t btCol = btConnected ? 0x2E8B : 0x7DDF;
-    tft.setTextColor(btCol, skyCol);
+    // BT MUSIC: Tama on top, borderless pairing / player underneath
+    tft.fillRect(6, 33, 86, 14, PC_BG);
+    tft.setTextColor(btConnected ? 0x2E8B : 0x7DDF, PC_BG);
     tft.drawString(btConnected ? "BT: Linked" : "BT: Ready", 10, 35, 1);
 
     tft.fillRoundRect(252, 33, 60, 18, 5, btConnected ? colBtn : 0x7DDF);
     tft.setTextColor(btConnected ? colBtnTxt : 0x10A3, btConnected ? colBtn : 0x7DDF);
     tft.drawCentreString(btConnected ? "UNPAIR" : "PAIR", 282, 38, 1);
 
-    // Lower area (y=137..240) on clean colBg with no card borders
-    tft.fillRect(0, 137, 320, 103, colBg);
+    tft.fillRect(0, 157, 320, 83, colBg);
+
+    if (!btConnected) {
+      tft.setTextColor(colText, colBg);
+      tft.drawCentreString("Bluetooth Music", 160, 164, 1);
+      tft.setTextColor(colSub, colBg);
+      tft.drawCentreString("Pair your phone to play & make Tama dance!", 160, 178, 1);
+      tft.fillRoundRect(70, 198, 180, 34, 8, 0x7DDF);
+      tft.setTextColor(0x10A3, 0x7DDF);
+      tft.drawCentreString("PAIR PHONE", 160, 210, 1);
+      needFullRedraw = 0;
+      return;
+    }
+
+    drawMusicViz();
 
     tft.setTextColor(colText, colBg);
-    tft.drawCentreString(BT_SONGS[btSongIdx], 160, 142, 2);
-    tft.setTextColor(colSub, colBg);
-    tft.drawCentreString(BT_ARTISTS[btSongIdx], 160, 160, 1);
+    tft.drawCentreString(String(BT_SONGS[btSongIdx]) + " · " + String(BT_ARTISTS[btSongIdx]), 160, 177, 1);
 
     int dur = BT_DUR[btSongIdx];
-    int barW = 272;
+    int barW = 240;
     int fillW = idiv(btSongPosSec * barW, dur);
-    tft.fillRoundRect(24, 174, barW, 7, 3, colBtn);
-    if (fillW > 0) tft.fillRoundRect(24, 174, fillW, 7, 3, colAccent);
+    tft.fillRoundRect(40, 191, barW, 6, 3, colBtn);
+    if (fillW > 0) tft.fillRoundRect(40, 191, fillW, 6, 3, colAccent);
 
     String posStr = pad2(idiv(btSongPosSec, 60)) + ":" + pad2(btSongPosSec % 60);
     String durStr = pad2(idiv(dur, 60)) + ":" + pad2(dur % 60);
     tft.setTextColor(colSub, colBg);
-    tft.drawString(posStr, 24, 184, 1);
-    tft.drawRightString(durStr, 296, 184, 1);
+    tft.drawString(posStr, 6, 189, 1);
+    tft.drawRightString(durStr, 314, 189, 1);
 
-    // 3 Controls: PREV | PLAY/PAUSE | NEXT (no STOP button)
-    tft.fillRoundRect(24, 198, 76, 34, 7, colBtn);
+    tft.fillRoundRect(24, 203, 76, 32, 7, colBtn);
     tft.setTextColor(colBtnTxt, colBtn);
-    tft.drawCentreString("<<", 62, 210, 1);
+    tft.drawCentreString("<<", 62, 214, 1);
 
     uint16_t pBg = btPlaying ? 0xFBE0 : colAccent;
-    tft.fillRoundRect(108, 198, 104, 34, 7, pBg);
+    tft.fillRoundRect(108, 203, 104, 32, 7, pBg);
     tft.setTextColor(0x10A3, pBg);
-    tft.drawCentreString(btPlaying ? "PAUSE" : "PLAY", 160, 210, 1);
+    tft.drawCentreString(btPlaying ? "PAUSE" : "PLAY", 160, 214, 1);
 
-    tft.fillRoundRect(220, 198, 76, 34, 7, colBtn);
+    tft.fillRoundRect(220, 203, 76, 32, 7, colBtn);
     tft.setTextColor(colBtnTxt, colBtn);
-    tft.drawCentreString(">>", 258, 210, 1);
+    tft.drawCentreString(">>", 258, 214, 1);
 
     needFullRedraw = 0;
     return;
   }
+
+  // Modes 1..4 are FULL-WIDTH (no Tama shown!)
   if (needFullRedraw) {
-    tft.fillRoundRect(112, 34, 200, 198, 10, colCard);
+    tft.fillRoundRect(8, 34, 304, 198, 10, colCard);
   }
 
-  const char* wdays[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  const char* wdays[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 
   if (currentMode == 1) {
+    // CLOCK + ALARM
     int dispH = curHour;
     const char* ampm = "";
     if (!is24Hour) {
@@ -572,150 +608,155 @@ void drawMainContent() {
       dispH = curHour % 12;
       if (dispH == 0) dispH = 12;
     }
-
-    String tStr = pad2(dispH) + ":" + pad2(curMin) + ":" + pad2(curSec);
-    tft.fillRect(120, 48, 184, 34, colCard);
+    tft.fillRect(20, 44, 280, 40, colCard);
     tft.setTextColor(colText, colCard);
-    tft.drawCentreString(tStr, 212, 52, 3);
+    tft.drawCentreString(pad2(dispH) + ":" + pad2(curMin) + ":" + pad2(curSec), 160, 48, 3);
 
-    String subStr = String(wdays[curWday % 7]) + ", Dec " + pad2(curDay) + "  " + (is24Hour ? "24H" : ampm);
-    tft.fillRect(120, 92, 184, 18, colCard);
+    tft.fillRect(20, 90, 280, 18, colCard);
     tft.setTextColor(colAccent2, colCard);
-    tft.drawCentreString(subStr, 212, 94, 1);
+    tft.drawCentreString(String(wdays[curWday % 7]) + ", Dec " + pad2(curDay) + "   " + (is24Hour ? "24H" : ampm), 160, 92, 1);
 
-    tft.fillRoundRect(120, 134, 56, 34, 6, colBtn);
+    // Alarm row
+    tft.fillRoundRect(18, 114, 284, 30, 6, colBtn);
+    tft.setTextColor(colSub, colBtn);
+    tft.drawString("ALARM  " + pad2(alarmHour) + ":" + pad2(alarmMin), 28, 124, 1);
+    tft.fillRoundRect(154, 118, 36, 22, 4, colCard);
+    tft.setTextColor(colBtnTxt, colCard);
+    tft.drawCentreString("-5m", 172, 124, 1);
+    tft.fillRoundRect(194, 118, 36, 22, 4, colCard);
+    tft.drawCentreString("+5m", 212, 124, 1);
+    tft.fillRoundRect(236, 118, 58, 22, 4, alarmOn ? colAccent : colCard);
+    tft.setTextColor(alarmOn ? PC_OUT : colBtnTxt, alarmOn ? colAccent : colCard);
+    tft.drawCentreString(alarmOn ? "ON" : "OFF", 265, 124, 1);
+
+    // Time adjust buttons
+    tft.fillRoundRect(18, 154, 90, 30, 6, colBtn);
     tft.setTextColor(colBtnTxt, colBtn);
-    tft.drawCentreString(is24Hour ? "12H" : "24H", 148, 146, 1);
+    tft.drawCentreString(is24Hour ? "12H" : "24H", 63, 164, 1);
+    tft.fillRoundRect(115, 154, 90, 30, 6, colBtn);
+    tft.drawCentreString("+1 HR", 160, 164, 1);
+    tft.fillRoundRect(212, 154, 90, 30, 6, colBtn);
+    tft.drawCentreString("+1 MIN", 257, 164, 1);
 
-    tft.fillRoundRect(182, 134, 56, 34, 6, colBtn);
-    tft.drawCentreString("+1 HR", 210, 146, 1);
-
-    tft.fillRoundRect(244, 134, 58, 34, 6, colBtn);
-    tft.drawCentreString("+1 MIN", 273, 146, 1);
-
-    tft.fillRoundRect(120, 176, 56, 34, 6, colBtn);
-    tft.drawCentreString("-1 MIN", 148, 188, 1);
-
-    tft.fillRoundRect(182, 176, 56, 34, 6, colBtn);
-    tft.drawCentreString("+1 DAY", 210, 188, 1);
-
-    tft.fillRoundRect(244, 176, 58, 34, 6, colBtn);
-    tft.drawCentreString("00 SEC", 273, 188, 1);
+    tft.fillRoundRect(18, 190, 90, 30, 6, colBtn);
+    tft.drawCentreString("-1 MIN", 63, 200, 1);
+    tft.fillRoundRect(115, 190, 90, 30, 6, colBtn);
+    tft.drawCentreString("+1 DAY", 160, 200, 1);
+    tft.fillRoundRect(212, 190, 90, 30, 6, colBtn);
+    tft.drawCentreString("ZERO S", 257, 200, 1);
   }
   else if (currentMode == 2) {
-    const char* pName = (pomoPhase == 0) ? "FOCUS TIME" : (pomoPhase == 1) ? "SHORT BREAK" : "LONG BREAK";
-    uint16_t pCol = (pomoPhase == 0) ? colAccent : colAccent2;
+    // TIMER (Focus / Break + Progress Bar + Presets)
+    tft.fillRoundRect(74, 42, 82, 24, 6, tmMode == 0 ? colAccent : colBtn);
+    tft.setTextColor(tmMode == 0 ? PC_OUT : colBtnTxt, tmMode == 0 ? colAccent : colBtn);
+    tft.drawCentreString("FOCUS", 115, 49, 1);
 
-    tft.fillRoundRect(126, 40, 172, 24, 5, colBtn);
-    tft.setTextColor(pCol, colBtn);
-    tft.drawCentreString(String(pName) + " >", 212, 47, 1);
+    tft.fillRoundRect(164, 42, 82, 24, 6, tmMode == 1 ? colAccent2 : colBtn);
+    tft.setTextColor(tmMode == 1 ? PC_OUT : colBtnTxt, tmMode == 1 ? colAccent2 : colBtn);
+    tft.drawCentreString("BREAK", 205, 49, 1);
 
-    int m = idiv(pomoSecondsLeft, 60);
-    int s = pomoSecondsLeft % 60;
-    tft.fillRect(120, 72, 184, 34, colCard);
+    int m = idiv(tmRemainSec, 60), s = tmRemainSec % 60;
+    tft.fillRect(20, 74, 280, 38, colCard);
     tft.setTextColor(colText, colCard);
-    tft.drawCentreString(pad2(m) + ":" + pad2(s), 212, 76, 3);
+    tft.drawCentreString(pad2(m) + ":" + pad2(s), 160, 78, 3);
 
-    tft.fillRect(120, 112, 184, 14, colCard);
+    int fillW = tmTotalSec > 0 ? idiv(tmRemainSec * 240, tmTotalSec) : 0;
+    tft.fillRoundRect(40, 118, 240, 7, 3, colBtn);
+    if (fillW > 0) tft.fillRoundRect(40, 118, fillW, 7, 3, tmMode == 0 ? colAccent : colAccent2);
+
+    tft.fillRect(40, 129, 240, 14, colCard);
     tft.setTextColor(colSub, colCard);
-    tft.drawCentreString("Cycles: " + String(pomoCompleted) + "  (Tap title)", 212, 114, 1);
+    tft.drawCentreString("Cycles: " + String(tmCycles), 160, 130, 1);
 
-    tft.fillRoundRect(120, 136, 42, 30, 5, colBtn);
+    tft.fillRoundRect(20, 148, 64, 28, 5, colBtn);
     tft.setTextColor(colBtnTxt, colBtn);
-    tft.drawCentreString("-5m", 141, 146, 1);
-    tft.fillRoundRect(166, 136, 42, 30, 5, colBtn);
-    tft.drawCentreString("-1m", 187, 146, 1);
-    tft.fillRoundRect(212, 136, 42, 30, 5, colBtn);
-    tft.drawCentreString("+1m", 233, 146, 1);
-    tft.fillRoundRect(258, 136, 44, 30, 5, colBtn);
-    tft.drawCentreString("+5m", 280, 146, 1);
+    tft.drawCentreString("-5m", 52, 157, 1);
+    tft.fillRoundRect(90, 148, 64, 28, 5, colBtn);
+    tft.drawCentreString("-1m", 122, 157, 1);
+    tft.fillRoundRect(166, 148, 64, 28, 5, colBtn);
+    tft.drawCentreString("+1m", 198, 157, 1);
+    tft.fillRoundRect(236, 148, 64, 28, 5, colBtn);
+    tft.drawCentreString("+5m", 268, 157, 1);
 
-    uint16_t sBg = pomoRunning ? 0xFBE0 : colAccent;
-    tft.fillRoundRect(120, 174, 88, 38, 7, sBg);
-    tft.setTextColor(0x10A3, sBg);
-    tft.drawCentreString(pomoRunning ? "PAUSE" : "START", 164, 188, 1);
+    uint16_t sBg = tmRunning ? 0xFBE0 : colAccent;
+    tft.fillRoundRect(20, 184, 134, 38, 7, sBg);
+    tft.setTextColor(PC_OUT, sBg);
+    tft.drawCentreString(tmRunning ? "PAUSE" : "START", 87, 198, 1);
 
-    tft.fillRoundRect(214, 174, 88, 38, 7, colBtn);
+    tft.fillRoundRect(166, 184, 134, 38, 7, colBtn);
     tft.setTextColor(colBtnTxt, colBtn);
-    tft.drawCentreString("RESET", 258, 188, 1);
+    tft.drawCentreString("RESET", 233, 198, 1);
   }
   else if (currentMode == 3) {
-    tft.fillRect(120, 42, 184, 22, colCard);
-    tft.setTextColor(colAccent2, colCard);
-    tft.drawCentreString(swCountdown ? "COUNTDOWN" : "STOPWATCH", 212, 46, 2);
-
-    unsigned long dispMs = swElapsedMs;
-    if (swCountdown) {
-      unsigned long tgtMs = swTargetSec * 1000;
-      dispMs = (swElapsedMs < tgtMs) ? (tgtMs - swElapsedMs) : 0;
-    }
-    int totalSec = idiv(dispMs, 1000);
+    // STOPWATCH + LAPS
+    int totalSec = idiv(swElapsedMs, 1000);
     int m = idiv(totalSec, 60) % 100;
     int s = totalSec % 60;
-    int d = idiv(dispMs, 100) % 10;
+    int c = idiv(swElapsedMs, 10) % 100;
 
-    tft.fillRect(120, 74, 184, 34, colCard);
+    tft.fillRect(20, 44, 280, 38, colCard);
     tft.setTextColor(colText, colCard);
-    tft.drawCentreString(pad2(m) + ":" + pad2(s) + "." + String(d), 212, 76, 3);
+    tft.drawCentreString(pad2(m) + ":" + pad2(s) + "." + pad2(c), 160, 48, 3);
 
-    tft.fillRect(120, 114, 184, 14, colCard);
-    tft.setTextColor(colSub, colCard);
-    String info = swCountdown ? ("Target: " + pad2(idiv(swTargetSec, 60)) + ":" + pad2(swTargetSec % 60)) : swLapStr;
-    tft.drawCentreString(info, 212, 115, 1);
-
-    if (swCountdown) {
-      tft.fillRoundRect(120, 136, 42, 30, 5, colBtn);
-      tft.setTextColor(colBtnTxt, colBtn);
-      tft.drawCentreString("-10s", 141, 146, 1);
-      tft.fillRoundRect(166, 136, 42, 30, 5, colBtn);
-      tft.drawCentreString("+10s", 187, 146, 1);
-      tft.fillRoundRect(212, 136, 42, 30, 5, colBtn);
-      tft.drawCentreString("+1m", 233, 146, 1);
-      tft.fillRoundRect(258, 136, 44, 30, 5, colAccent2);
-      tft.setTextColor(0x10A3, colAccent2);
-      tft.drawCentreString("UP/DN", 280, 146, 1);
+    tft.fillRoundRect(20, 92, 280, 82, 6, colBtn);
+    tft.setTextColor(colSub, colBtn);
+    if (swLapCount == 0) {
+      tft.drawCentreString("No laps yet", 160, 128, 1);
     } else {
-      tft.fillRoundRect(120, 136, 88, 30, 5, colBtn);
-      tft.setTextColor(colBtnTxt, colBtn);
-      tft.drawCentreString("LAP", 164, 146, 1);
-      tft.fillRoundRect(214, 136, 88, 30, 5, colAccent2);
-      tft.setTextColor(0x10A3, colAccent2);
-      tft.drawCentreString("UP/DN", 258, 146, 1);
+      for (int i = 0; i < 4; i++) {
+        if (swLaps[i] != "") {
+          tft.setTextColor(i == 0 ? PC_LIME : colText, colBtn);
+          tft.drawString(swLaps[i], 32, 100 + i * 18, 1);
+        }
+      }
     }
 
     uint16_t sBg = swRunning ? 0xFBE0 : colAccent2;
-    tft.fillRoundRect(120, 174, 88, 38, 7, sBg);
-    tft.setTextColor(0x10A3, sBg);
-    tft.drawCentreString(swRunning ? "PAUSE" : "START", 164, 188, 1);
+    tft.fillRoundRect(20, 184, 88, 38, 7, sBg);
+    tft.setTextColor(PC_OUT, sBg);
+    tft.drawCentreString(swRunning ? "PAUSE" : "START", 64, 198, 1);
 
-    tft.fillRoundRect(214, 174, 88, 38, 7, colBtn);
+    tft.fillRoundRect(116, 184, 88, 38, 7, colBtn);
     tft.setTextColor(colBtnTxt, colBtn);
-    tft.drawCentreString("RESET", 258, 188, 1);
+    tft.drawCentreString("LAP", 160, 198, 1);
+
+    tft.fillRoundRect(212, 184, 88, 38, 7, colBtn);
+    tft.drawCentreString("RESET", 256, 198, 1);
   }
   else if (currentMode == 4) {
-    tft.fillRect(118, 40, 188, 126, colCard);
+    // ASK AI (Full Width + Quick Chips)
+    tft.fillRect(16, 42, 288, 114, colCard);
     tft.setTextColor(colAccent, colCard);
-    tft.drawString("Q: " + askQuestion.slice(0, 26), 120, 42, 1);
-    tft.drawLine(118, 55, 304, 55, colBtn);
+    tft.drawString("Q: " + askQuestion.slice(0, 42), 20, 44, 1);
+    tft.drawLine(18, 58, 302, 58, colBtn);
 
     tft.setTextColor(colText, colCard);
-    int yPos = 62;
+    int yPos = 66;
     int startIdx = 0;
-    for (int line = 0; line < 7; line++) {
-      String chunk = askAnswer.slice(startIdx, startIdx + 29);
+    for (int line = 0; line < 6; line++) {
+      String chunk = askAnswer.slice(startIdx, startIdx + 44);
       if (chunk == "") break;
-      tft.drawString(chunk, 120, yPos, 1);
+      tft.drawString(chunk, 20, yPos, 1);
       yPos += 14;
-      startIdx += 29;
+      startIdx += 44;
     }
 
-    tft.fillRoundRect(120, 174, 122, 38, 7, colAccent);
-    tft.setTextColor(0x10A3, colAccent);
-    tft.drawCentreString("TYPE QUESTION", 181, 188, 1);
+    // Quick chips
+    tft.fillRoundRect(18, 156, 88, 22, 5, colBtn);
+    tft.setTextColor(colAccent2, colBtn);
+    tft.drawCentreString("Time?", 62, 162, 1);
+    tft.fillRoundRect(114, 156, 92, 22, 5, colBtn);
+    tft.drawCentreString("Timer 10", 160, 162, 1);
+    tft.fillRoundRect(214, 156, 88, 22, 5, colBtn);
+    tft.drawCentreString("Play Music", 258, 162, 1);
 
-    tft.fillRoundRect(248, 174, 56, 38, 7, colBtn);
+    tft.fillRoundRect(18, 186, 200, 36, 7, colAccent);
+    tft.setTextColor(PC_OUT, colAccent);
+    tft.drawCentreString("TYPE QUESTION", 118, 199, 1);
+
+    tft.fillRoundRect(226, 186, 76, 36, 7, colBtn);
     tft.setTextColor(colBtnTxt, colBtn);
-    tft.drawCentreString("CLEAR", 276, 188, 1);
+    tft.drawCentreString("CLEAR", 264, 199, 1);
   }
 
   needFullRedraw = 0;
@@ -726,10 +767,8 @@ void drawKeyboard() {
 
   tft.fillRoundRect(6, 34, 250, 32, 6, colCard);
   tft.drawRoundRect(6, 34, 250, 32, 6, colAccent);
-  bunnyMood = 5;
-  drawTamaSprite(10, 42, 1, bunnyFrame, 0);
   tft.setTextColor(colText, colCard);
-  tft.drawString(askInput.slice(-30) + "|", 38, 45, 1);
+  tft.drawString(askInput.slice(-36) + "|", 12, 45, 1);
 
   tft.fillRoundRect(262, 34, 52, 32, 6, colBtn);
   tft.setTextColor(colBtnTxt, colBtn);
@@ -777,22 +816,54 @@ void drawKeyboard() {
   tft.drawCentreString(".", 226, 205, 1);
 
   tft.fillRoundRect(246, 192, 70, 40, 5, colAccent);
-  tft.setTextColor(0x10A3, colAccent);
+  tft.setTextColor(PC_OUT, colAccent);
   tft.drawCentreString("SEND", 281, 207, 1);
 }
 
 void redrawScreen() {
   tft.fillScreen(colBg);
   drawTopBar();
-  if (askKeyboardOpen) {
-    drawKeyboard();
-    drawMenuOverlay();
-    return;
-  }
+  if (askKeyboardOpen) { drawKeyboard(); return; }
   needFullRedraw = 1;
-  drawBunnyCard();
-  drawMainContent();
+  if (currentMode == 0) {
+    tft.fillRoundRect(8, 34, 146, 156, 10, PC_BG);
+    drawTama();
+    drawHomeRightPanel();
+    drawHomeButtons();
+  } else if (currentMode == 5) {
+    tft.fillRect(0, 29, 320, 128, PC_BG);
+    drawTama();
+    drawMainContent();
+  } else {
+    drawMainContent();
+  }
   drawMenuOverlay();
+}
+
+// ===================== PET ACTIONS =====================
+void wakePet() { if (petSleeping) petSleeping = 0; }
+void hopPet(float v) { if (petJy == 0 && !petSleeping) petVy = v; }
+
+void doPet() {
+  wakePet();
+  petHappy = clampf(petHappy + 8, 0, 100);
+  petMood = 1; moodUntilMs = millis() + 1800;
+  hopPet(38);
+  for (int i = 0; i < 3; i++) spawnPart(1, 32 + (random(0, 26) - 13), 18, (random(0, 10) - 5) * 1.5, -14 - random(0, 6), 1.4);
+}
+
+void doFeed() { wakePet(); foodActive = 1; foodX = 29; foodY = 2; }
+
+void doPlay() {
+  wakePet();
+  ballActive = 1; ballX = 8; ballY = 20; ballVx = 26; ballVy = 0;
+  ballUntilMs = millis() + 7000;
+  petMood = 2; moodUntilMs = millis() + 7000;
+}
+
+void doToggleSleep() {
+  petSleeping = !petSleeping;
+  if (!petSleeping) { petMood = 2; moodUntilMs = millis() + 1200; }
 }
 
 // ===================== OPENROUTER AI Q&A =====================
@@ -812,13 +883,13 @@ void askOpenRouter(String question) {
       "Content-Type": "application/json",
       "Authorization": "Bearer " + String(OPENROUTER_API_KEY),
       "HTTP-Referer": "https://github.com/wafee7/Bunny-Pomodoro-Timer",
-      "X-Title": "Bunny-Pomodoro-Timer"
+      "X-Title": "Tama-Desk-Clock-OS"
     },
     body: JSON.stringify({
       model: OPENROUTER_MODEL,
-      max_tokens: 120,
+      max_tokens: 140,
       messages: [
-        { role: "system", content: "You are a cute study buddy Tamagotchi pet on a tiny desk clock. Reply in plain text without markdown, under 30 words." },
+        { role: "system", content: "You are Tama, a cute study buddy desk pet. Reply in plain text without markdown, under 35 words." },
         { role: "user", content: question }
       ]
     })
@@ -832,328 +903,178 @@ void askOpenRouter(String question) {
       askAnswer = "API error: " + JSON.stringify(data).slice(0, 60);
     }
     Serial.println("[ASK] Tama: " + askAnswer);
-    writeUntilMs = millis() + 4500;
-    bunnyMood = 6;
-    bunnyMessage = "Writing!";
-    msgUntilMs = millis() + 4500;
+    petMood = 2; moodUntilMs = millis() + 2000;
     needFullRedraw = 1;
-    if (!askKeyboardOpen) redrawScreen();
+    if (!askKeyboardOpen && currentMode == 4) redrawScreen();
   })
   .catch(function(err) {
     askPending = 0;
     askAnswer = "Fetch error: " + String(err.message);
     Serial.println("[ASK] " + askAnswer);
     needFullRedraw = 1;
-    if (!askKeyboardOpen) redrawScreen();
+    if (!askKeyboardOpen && currentMode == 4) redrawScreen();
   });
 }
 
 // ===================== TOUCH HANDLER =====================
 void handleKeyboardTouch(int x, int y) {
-  if (y >= 34 && y <= 66 && x >= 262) {
-    askKeyboardOpen = 0;
-    redrawScreen();
-    return;
-  }
-
+  if (y >= 34 && y <= 66 && x >= 262) { askKeyboardOpen = 0; redrawScreen(); return; }
   const char* r0 = kbSymMode ? KB_SYM[0] : KB_ALPHA[0];
   const char* r1 = kbSymMode ? KB_SYM[1] : KB_ALPHA[1];
   const char* r2 = kbSymMode ? KB_SYM[2] : KB_ALPHA[2];
 
-  if (y >= 72 && y <= 108) {
-    int col = idiv(x - 4, 31);
-    if (col >= 0 && col < 10) {
-      askInput += String(r0[col]);
-      drawKeyboard();
-    }
-    return;
-  }
-  if (y >= 112 && y <= 148) {
-    int col = idiv(x - 4, 31);
-    if (col >= 0 && col < 10) {
-      askInput += String(r1[col]);
-      drawKeyboard();
-    }
-    return;
-  }
+  if (y >= 72 && y <= 108) { int col = idiv(x - 4, 31); if (col >= 0 && col < 10) { askInput += String(r0[col]); drawKeyboard(); } return; }
+  if (y >= 112 && y <= 148) { int col = idiv(x - 4, 31); if (col >= 0 && col < 10) { askInput += String(r1[col]); drawKeyboard(); } return; }
   if (y >= 152 && y <= 188) {
-    if (x < 48) {
-      kbSymMode = !kbSymMode;
-      drawKeyboard();
-    } else if (x >= 268) {
-      askInput = askInput.slice(0, -1);
-      drawKeyboard();
-    } else {
-      int col = idiv(x - 51, 31);
-      if (col >= 0 && col < 7) {
-        askInput += String(r2[col]);
-        drawKeyboard();
-      }
-    }
+    if (x < 48) { kbSymMode = !kbSymMode; drawKeyboard(); }
+    else if (x >= 268) { askInput = askInput.slice(0, -1); drawKeyboard(); }
+    else { int col = idiv(x - 51, 31); if (col >= 0 && col < 7) { askInput += String(r2[col]); drawKeyboard(); } }
     return;
   }
   if (y >= 192) {
-    if (x < 56) {
-      askInput = "";
-      drawKeyboard();
-    } else if (x >= 60 && x <= 206) {
-      askInput += " ";
-      drawKeyboard();
-    } else if (x >= 210 && x <= 242) {
-      askInput += ".";
-      drawKeyboard();
-    } else if (x >= 246) {
-      if (askInput != "") {
-        askQuestion = askInput;
-        askAnswer = "Tama is thinking...";
-        askKeyboardOpen = 0;
-        bunnyMessage = "Thinking...";
-        msgUntilMs = millis() + 8000;
-        redrawScreen();
-        askOpenRouter(askQuestion);
-      }
+    if (x < 56) { askInput = ""; drawKeyboard(); }
+    else if (x >= 60 && x <= 206) { askInput += " "; drawKeyboard(); }
+    else if (x >= 210 && x <= 242) { askInput += "."; drawKeyboard(); }
+    else if (x >= 246 && askInput != "") {
+      askQuestion = askInput; askAnswer = "Tama is thinking..."; askKeyboardOpen = 0;
+      redrawScreen(); askOpenRouter(askQuestion);
     }
   }
 }
 
 void handleTouch(int x, int y) {
   if (y < 30) {
-    if (x <= 36) {
-      menuOpen = !menuOpen;
-      redrawScreen();
-      return;
-    }
-    if (x >= 206 && x <= 254) {
-      darkMode = !darkMode;
-      setThemeColors();
-      redrawScreen();
-      return;
-    }
-    if (x >= 260) {
-      brightnessIdx = (brightnessIdx + 1) % 4;
-      applyBrightness();
-      drawTopBar();
-      return;
-    }
+    if (x <= 36) { menuOpen = !menuOpen; redrawScreen(); return; }
+    if (x >= 206 && x <= 254) { darkMode = !darkMode; setThemeColors(); redrawScreen(); return; }
+    if (x >= 260) { brightnessIdx = (brightnessIdx + 1) % 4; applyBrightness(); drawTopBar(); return; }
   }
 
   if (menuOpen) {
     if (x >= 14 && x <= 134 && y >= 38 && y <= 228) {
       int idx = idiv(y - 38, 32);
-      if (idx >= 0 && idx < 6) {
-        currentMode = idx;
-        askKeyboardOpen = 0;
-        menuOpen = 0;
-        redrawScreen();
-        return;
-      }
+      if (idx >= 0 && idx < 6) { currentMode = idx; askKeyboardOpen = 0; menuOpen = 0; redrawScreen(); return; }
     }
-    menuOpen = 0;
-    redrawScreen();
-    return;
+    menuOpen = 0; redrawScreen(); return;
   }
 
-  if (askKeyboardOpen) {
-    handleKeyboardTouch(x, y);
-    return;
-  }
+  if (askKeyboardOpen) { handleKeyboardTouch(x, y); return; }
 
-  // Tamagotchi Care Buttons & Petting
-  if (currentMode == 0 && y >= 196 && y <= 232) {
-    if (x < 85) {
-      petSleeping = 0;
-      petHunger = min(100, petHunger + 30);
-      eatUntilMs = millis() + 2600;
-      bunnyMessage = "Yum! +30 HGR";
-      msgUntilMs = millis() + 2600;
-      addPetXp(8);
-      drawBunnyCard();
-      return;
-    } else if (x < 159) {
-      petSleeping = 0;
-      if (petEnergy < 12) {
-        bunnyMessage = "Too tired to play!";
-        msgUntilMs = millis() + 2200;
-      } else {
-        petHappy = min(100, petHappy + 25);
-        petEnergy = max(0, petEnergy - 12);
-        playUntilMs = millis() + 3000;
-        bunnyMessage = "Wheee! +25 HAP";
-        msgUntilMs = millis() + 3000;
-        addPetXp(12);
-      }
-      drawBunnyCard();
-      return;
-    } else if (x < 233) {
-      petSleeping = 0;
-      petHappy = min(100, petHappy + 15);
-      happyUntilMs = millis() + 2500;
-      showHeart = 1;
-      heartYOffset = 0;
-      const char* quotes[4] = {"You got this!", "Hop! +15 HAP", "Purr~ Happy!", "Lv." + String(petLevel) + " buddy!"};
-      bunnyMessage = quotes[random(0, 4)];
-      msgUntilMs = millis() + 2500;
-      addPetXp(5);
-      drawBunnyCard();
-      return;
-    } else {
-      petSleeping = !petSleeping;
-      bunnyMessage = petSleeping ? "Goodnight~ zZ" : "Good morning!";
-      msgUntilMs = millis() + 2200;
-      drawBunnyCard();
+  // TAMA HOME (0)
+  if (currentMode == 0) {
+    if (y >= 196) {
+      if (x < 68) doPet();
+      else if (x < 130) doFeed();
+      else if (x < 192) doPlay();
+      else if (x < 258) doToggleSleep();
+      else { wakePet(); hopPet(72); petMood = 2; moodUntilMs = millis() + 1400; }
+      drawHomeRightPanel();
+      drawHomeButtons();
       return;
     }
-  }
-
-  if ((currentMode == 0 && y >= 34 && y < 196) || (x >= 8 && x <= 106 && y >= 34 && y <= 232)) {
-    petSleeping = 0;
-    petHappy = min(100, petHappy + 10);
-    happyUntilMs = millis() + 2500;
-    showHeart = 1;
-    heartYOffset = 0;
-    const char* quotes[4] = {"You got this!", "Hop! Keep!", "Purr~ Happy!", "Hydrate!"};
-    bunnyMessage = quotes[random(0, 4)];
-    msgUntilMs = millis() + 2500;
-    addPetXp(4);
-    drawBunnyCard();
-    Serial.println("[TAMA] Petted! " + bunnyMessage);
+    if (x <= 156 && y >= 34 && y <= 190) {
+      doPet();
+      drawHomeRightPanel();
+      return;
+    }
     return;
   }
 
-  // BT MUSIC full-width controls (Tama on top, player underneath, no borders)
+  // BT MUSIC (5)
   if (currentMode == 5) {
     if (y >= 30 && y <= 58 && x >= 246) {
-      if (btConnected) {
-        btConnected = 0;
-        btPlaying = 0;
-        btSongPosSec = 0;
-        BLE.disconnect();
-      } else {
-        btConnected = 1;
-        BLE.connectPhone();
-      }
-      drawTopBar();
-      needFullRedraw = 1;
-      drawMainContent();
-      return;
+      if (btConnected) { btConnected = 0; btPlaying = 0; btSongPosSec = 0; BLE.disconnect(); }
+      else { btConnected = 1; BLE.connectPhone(); }
+      drawTopBar(); needFullRedraw = 1; drawMainContent(); return;
     }
-    if (y >= 196 && y <= 236) {
-      if (!btConnected) {
-        btConnected = 1;
-        BLE.connectPhone();
-        drawTopBar();
-      }
-      if (x < 104) {
-        // PREV
-        btSongIdx = (btSongIdx + 3) % 4;
-        btSongPosSec = 0;
-        btPlaying = 1;
-        lastBtTickMs = millis();
-      } else if (x <= 216) {
-        // PLAY / PAUSE
-        btPlaying = !btPlaying;
-        lastBtTickMs = millis();
-      } else {
-        // NEXT
-        btSongIdx = (btSongIdx + 1) % 4;
-        btSongPosSec = 0;
-        btPlaying = 1;
-        lastBtTickMs = millis();
-      }
-      petSleeping = 0;
-      needFullRedraw = 1;
-      drawMainContent();
-      return;
+    if (!btConnected && y >= 194) {
+      btConnected = 1; BLE.connectPhone();
+      drawTopBar(); needFullRedraw = 1; drawMainContent(); return;
+    }
+    if (y >= 200) {
+      if (!btConnected) { btConnected = 1; BLE.connectPhone(); drawTopBar(); }
+      if (x < 104) { btSongIdx = (btSongIdx + 3) % 4; btSongPosSec = 0; btPlaying = 1; lastBtTickMs = millis(); }
+      else if (x <= 216) { btPlaying = !btPlaying; lastBtTickMs = millis(); }
+      else { btSongIdx = (btSongIdx + 1) % 4; btSongPosSec = 0; btPlaying = 1; lastBtTickMs = millis(); }
+      wakePet(); needFullRedraw = 1; drawMainContent(); return;
     }
     return;
   }
 
-  // Right card controls (modes 1..4)
-  if (x >= 112 && x <= 312 && y >= 34 && y <= 232) {
-    if (currentMode == 1) {
-      if (y >= 134 && y <= 168) {
-        if (x < 178) is24Hour = !is24Hour;
-        else if (x < 240) curHour = (curHour + 1) % 24;
-        else curMin = (curMin + 1) % 60;
-      } else if (y >= 176 && y <= 210) {
-        if (x < 178) curMin = (curMin + 59) % 60;
-        else if (x < 240) { curDay++; curWday = (curWday + 1) % 7; }
-        else curSec = 0;
-      }
-      needFullRedraw = 1;
-      drawMainContent();
+  // CLOCK (1) - Full Width
+  if (currentMode == 1) {
+    if (y >= 114 && y <= 144) {
+      if (x >= 152 && x <= 190) { alarmMin -= 5; if (alarmMin < 0) { alarmMin += 60; alarmHour = (alarmHour + 23) % 24; } }
+      else if (x >= 192 && x <= 232) { alarmMin += 5; if (alarmMin >= 60) { alarmMin -= 60; alarmHour = (alarmHour + 1) % 24; } }
+      else if (x >= 234) { alarmOn = !alarmOn; alarmFiredMin = -1; }
+    } else if (y >= 152 && y <= 184) {
+      if (x < 112) is24Hour = !is24Hour;
+      else if (x < 208) curHour = (curHour + 1) % 24;
+      else curMin = (curMin + 1) % 60;
+    } else if (y >= 188 && y <= 222) {
+      if (x < 112) curMin = (curMin + 59) % 60;
+      else if (x < 208) { curDay++; curWday = (curWday + 1) % 7; }
+      else curSec = 0;
     }
-    else if (currentMode == 2) {
-      if (y >= 40 && y <= 66) {
-        pomoRunning = 0;
-        pomoPhase = (pomoPhase + 1) % 3;
-        pomoSecondsLeft = (pomoPhase == 0 ? pomoFocusMin : pomoPhase == 1 ? pomoShortMin : pomoLongMin) * 60;
-      } else if (y >= 136 && y <= 166) {
-        int delta = (x < 164) ? -5 : (x < 210) ? -1 : (x < 256) ? 1 : 5;
-        if (pomoPhase == 0) {
-          pomoFocusMin = constrain(pomoFocusMin + delta, 1, 90);
-          if (!pomoRunning) pomoSecondsLeft = pomoFocusMin * 60;
-        } else if (pomoPhase == 1) {
-          pomoShortMin = constrain(pomoShortMin + delta, 1, 30);
-          if (!pomoRunning) pomoSecondsLeft = pomoShortMin * 60;
-        } else {
-          pomoLongMin = constrain(pomoLongMin + delta, 1, 60);
-          if (!pomoRunning) pomoSecondsLeft = pomoLongMin * 60;
-        }
-      } else if (y >= 174 && y <= 212) {
-        if (x < 212) {
-          pomoRunning = !pomoRunning;
-          lastPomoTick = millis();
-        } else {
-          pomoRunning = 0;
-          pomoSecondsLeft = (pomoPhase == 0 ? pomoFocusMin : pomoPhase == 1 ? pomoShortMin : pomoLongMin) * 60;
-        }
-      }
-      needFullRedraw = 1;
-      drawMainContent();
+    needFullRedraw = 1; drawMainContent(); return;
+  }
+
+  // TIMER (2) - Full Width
+  if (currentMode == 2) {
+    if (y >= 40 && y <= 68 && !tmRunning) {
+      if (x < 160) { tmMode = 0; tmTotalSec = 1500; tmRemainSec = 1500; }
+      else { tmMode = 1; tmTotalSec = 300; tmRemainSec = 300; }
+    } else if (y >= 146 && y <= 176) {
+      int d = (x < 86) ? -300 : (x < 160) ? -60 : (x < 232) ? 60 : 300;
+      tmTotalSec = constrain(tmTotalSec + d, 60, 5940);
+      tmRemainSec = constrain(tmRemainSec + d, 1, tmTotalSec);
+      if (!tmRunning) tmRemainSec = tmTotalSec;
+    } else if (y >= 184) {
+      if (x < 160) { tmRunning = !tmRunning; lastTmTick = millis(); }
+      else { tmRunning = 0; tmRemainSec = tmTotalSec; }
     }
-    else if (currentMode == 3) {
-      if (y >= 136 && y <= 166) {
-        if (swCountdown) {
-          if (x < 164) swTargetSec = max(10, swTargetSec - 10);
-          else if (x < 210) swTargetSec = min(5999, swTargetSec + 10);
-          else if (x < 256) swTargetSec = min(5999, swTargetSec + 60);
-          else { swCountdown = 0; swRunning = 0; swElapsedMs = 0; }
-        } else {
-          if (x < 212) {
-            int tot = idiv(swElapsedMs, 1000);
-            int lm = idiv(tot, 60) % 100;
-            int ls = tot % 60;
-            int ld = idiv(swElapsedMs, 100) % 10;
-            swLapStr = "Lap: " + pad2(lm) + ":" + pad2(ls) + "." + String(ld);
-          } else {
-            swCountdown = 1; swRunning = 0; swElapsedMs = 0;
-          }
-        }
-      } else if (y >= 174 && y <= 212) {
-        if (x < 212) {
-          swRunning = !swRunning;
-          swLastUpdate = millis();
-        } else {
-          swRunning = 0;
-          swElapsedMs = 0;
-          swLapStr = "Lap: --:--.-";
-        }
+    needFullRedraw = 1; drawMainContent(); return;
+  }
+
+  // STOPWATCH (3) - Full Width
+  if (currentMode == 3 && y >= 184) {
+    if (x < 112) { swRunning = !swRunning; swLastUpdate = millis(); }
+    else if (x < 208) {
+      if (swRunning) {
+        int tot = idiv(swElapsedMs, 1000);
+        int lapMs = swElapsedMs - swLastLapMs;
+        swLastLapMs = swElapsedMs;
+        int lSec = idiv(lapMs, 1000);
+        swLapCount++;
+        String entry = pad2(swLapCount) + "   +" + pad2(idiv(lSec, 60)) + ":" + pad2(lSec % 60) + "." + pad2(idiv(lapMs, 10) % 100) +
+                       "   " + pad2(idiv(tot, 60)) + ":" + pad2(tot % 60);
+        swLaps[3] = swLaps[2]; swLaps[2] = swLaps[1]; swLaps[1] = swLaps[0]; swLaps[0] = entry;
       }
-      needFullRedraw = 1;
-      drawMainContent();
+    } else {
+      swRunning = 0; swElapsedMs = 0; swLastLapMs = 0; swLapCount = 0;
+      swLaps[0] = ""; swLaps[1] = ""; swLaps[2] = ""; swLaps[3] = "";
     }
-    else if (currentMode == 4 && y >= 174) {
-      if (x < 244) {
-        askKeyboardOpen = 1;
-        redrawScreen();
+    needFullRedraw = 1; drawMainContent(); return;
+  }
+
+  // ASK AI (4) - Full Width
+  if (currentMode == 4) {
+    if (y >= 154 && y <= 180) {
+      if (x < 110) {
+        askQuestion = "What time is it?";
+        askAnswer = "It's " + pad2(curHour) + ":" + pad2(curMin) + ":" + pad2(curSec) + "!";
+      } else if (x < 210) {
+        askQuestion = "Timer 10";
+        tmMode = 0; tmTotalSec = 600; tmRemainSec = 600; tmRunning = 0;
+        askAnswer = "Timer set to 10 minutes! Open TIMER to start.";
       } else {
-        askInput = "";
-        askQuestion = "Tap TYPE to ask!";
-        askAnswer = "Ask me anything about study, math, or science!";
-        needFullRedraw = 1;
-        drawMainContent();
+        btConnected = 1; btPlaying = 1; lastBtTickMs = millis(); BLE.connectPhone();
+        currentMode = 5; redrawScreen(); return;
       }
+      needFullRedraw = 1; drawMainContent(); return;
+    }
+    if (y >= 184) {
+      if (x < 222) { askKeyboardOpen = 1; redrawScreen(); }
+      else { askInput = ""; askQuestion = "Hi! Ask Tama anything!"; askAnswer = "Ask me the time, a joke, or say timer 10!"; needFullRedraw = 1; drawMainContent(); }
     }
   }
 }
@@ -1165,40 +1086,42 @@ void setup() {
   applyBrightness();
 
   tft.init();
-  tft.setRotation(1); // Landscape 320x240
+  tft.setRotation(1);
   setThemeColors();
 
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   BLE.begin("TamaClock-BT");
   lastSecTick = millis();
+  lastPhysMs = millis();
+  lastStatMs = millis();
   redrawScreen();
-  Serial.println("TamaClock (320x240 Landscape) ready!");
+  Serial.println("Tama Desk Clock OS ready!");
 }
 
 void loop() {
   unsigned long now = millis();
+  float dt = clampf((now - lastPhysMs) / 1000.0, 0.001, 0.05);
+  lastPhysMs = now;
 
-  // Refresh top bar when WiFi status changes
   int curWifi = WiFi.status();
-  if (curWifi != prevWifiStatus) {
-    prevWifiStatus = curWifi;
-    drawTopBar();
+  if (curWifi != prevWifiStatus) { prevWifiStatus = curWifi; drawTopBar(); }
+
+  // 0. Update Bluetooth Music + dancing note particles
+  if (btPlaying) {
+    if (now - lastBtTickMs >= 1000) {
+      lastBtTickMs = now;
+      btSongPosSec++;
+      if (btSongPosSec >= BT_DUR[btSongIdx]) { btSongIdx = (btSongIdx + 1) % 4; btSongPosSec = 0; }
+      if (currentMode == 5 && !askKeyboardOpen && !menuOpen) drawMainContent();
+    }
+    if (now - lastNoteMs >= 700) {
+      lastNoteMs = now;
+      hopPet(24);
+      spawnPart(6, (random(0, 2) == 0 ? 12 : 48), 22, (random(0, 10) - 5) * 0.8, -12, 1.3);
+    }
   }
 
-  // 0. Update Bluetooth Song Progress
-  if (btPlaying && now - lastBtTickMs >= 1000) {
-    lastBtTickMs = now;
-    btSongPosSec++;
-    if (btSongPosSec >= BT_DUR[btSongIdx]) {
-      btSongIdx = (btSongIdx + 1) % 4;
-      btSongPosSec = 0;
-    }
-    if (currentMode == 5 && !askKeyboardOpen && !menuOpen) {
-      drawMainContent();
-    }
-  }
-
-  // 1. Update Clock
+  // 1. Update Clock & Alarm
   int prevSec = curSec;
   if (now - lastSecTick >= 1000) {
     lastSecTick = now;
@@ -1206,49 +1129,36 @@ void loop() {
     if (curSec >= 60) { curSec = 0; curMin++; }
     if (curMin >= 60) { curMin = 0; curHour++; }
     if (curHour >= 24) { curHour = 0; curDay++; curWday = (curWday + 1) % 7; }
+
+    int minKey = curHour * 60 + curMin;
+    if (alarmOn && curHour == alarmHour && curMin == alarmMin && alarmFiredMin != minKey) {
+      alarmFiredMin = minKey;
+      wakePet(); petMood = 2; moodUntilMs = now + 4000; hopPet(80);
+    }
   }
 
-  // 2. Update Pomodoro
-  if (pomoRunning && now - lastPomoTick >= 1000) {
-    lastPomoTick = now;
-    if (pomoSecondsLeft > 0) {
-      pomoSecondsLeft--;
-    } else {
-      if (pomoPhase == 0) {
-        pomoCompleted++;
-        pomoPhase = (pomoCompleted % 4 == 0) ? 2 : 1;
-        pomoSecondsLeft = (pomoPhase == 2 ? pomoLongMin : pomoShortMin) * 60;
-        petHappy = min(100, petHappy + 15);
-        addPetXp(25);
-        happyUntilMs = now + 4000;
-        bunnyMessage = "Focus done! +25XP";
-        msgUntilMs = now + 4000;
-      } else {
-        pomoPhase = 0;
-        pomoSecondsLeft = pomoFocusMin * 60;
-        bunnyMessage = "Back to work!";
-        msgUntilMs = now + 3000;
-      }
+  // 2. Update Timer
+  if (tmRunning && now - lastTmTick >= 1000) {
+    lastTmTick = now;
+    if (tmRemainSec > 0) tmRemainSec--;
+    else {
+      tmRunning = 0;
+      if (tmMode == 0) { tmCycles++; tmMode = 1; tmTotalSec = 300; }
+      else { tmMode = 0; tmTotalSec = 1500; }
+      tmRemainSec = tmTotalSec;
+      petHappy = clampf(petHappy + 15, 0, 100);
+      petMood = 1; moodUntilMs = now + 3500; hopPet(70);
       needFullRedraw = 1;
     }
     if (currentMode == 2 && !askKeyboardOpen && !menuOpen) drawMainContent();
   }
 
-  // 3. Update Stopwatch / Countdown
+  // 3. Update Stopwatch
   if (swRunning) {
     swElapsedMs += (now - swLastUpdate);
     swLastUpdate = now;
-    if (swCountdown && swElapsedMs >= swTargetSec * 1000) {
-      swRunning = 0;
-      swElapsedMs = swTargetSec * 1000;
-      happyUntilMs = now + 4000;
-      bunnyMessage = "Time is up!";
-      msgUntilMs = now + 4000;
-      if (!askKeyboardOpen && !menuOpen) drawBunnyCard();
-    }
-    if (currentMode == 3 && !askKeyboardOpen && !menuOpen && now - lastSwDrawMs >= 100) {
-      lastSwDrawMs = now;
-      drawMainContent();
+    if (currentMode == 3 && !askKeyboardOpen && !menuOpen && now - lastSwDrawMs >= 80) {
+      lastSwDrawMs = now; drawMainContent();
     }
   }
 
@@ -1256,75 +1166,64 @@ void loop() {
     drawMainContent();
   }
 
-  // 4. Tamagotchi Stats & Animation
-  if (now - lastStatTickMs >= 15000) {
-    lastStatTickMs = now;
-    if (petSleeping) {
-      petEnergy = min(100, petEnergy + 6);
-      if (petEnergy >= 100) {
-        petSleeping = 0;
-        bunnyMessage = "Fully rested!";
-        msgUntilMs = now + 2500;
-      }
-    } else {
-      petHunger = max(0, petHunger - 1);
-      petHappy  = max(0, petHappy - 1);
-      petEnergy = max(0, petEnergy - 1);
-    }
-    if (currentMode == 0 && !askKeyboardOpen && !menuOpen) drawBunnyCard();
-  }
+  // 4. Procedural Pet Physics (runs continuously so stats/moods stay live)
+  if (petJy > 0 || petVy > 0) {
+    petVy -= 200.0 * dt; petJy += petVy * dt; petSq = -0.07;
+    if (petJy <= 0) { petJy = 0; petVy = 0; petSq = 0.22; }
+  } else petSq *= pow(0.02, dt);
 
-  if (askPending || askKeyboardOpen) {
-    bunnyMood = 5; // THINKING
-  } else if (now < writeUntilMs) {
-    bunnyMood = 6; // WRITING
-  } else if (now < eatUntilMs) {
-    bunnyMood = 7; // EATING
-  } else if (now < playUntilMs) {
-    bunnyMood = 8; // PLAYING
-  } else if (btPlaying) {
-    bunnyMood = 9; // DANCING & SINGING
-  } else if (now < happyUntilMs) {
-    bunnyMood = 2; // HAPPY
-  } else if (petSleeping || curHour >= 23 || curHour < 6) {
-    bunnyMood = 4; // SLEEP
-  } else if (pomoRunning && pomoPhase == 0) {
-    bunnyMood = 3; // FOCUS
-  } else if (now - lastBlinkMs > 3800) {
-    bunnyMood = 1; // BLINK
-    if (now - lastBlinkMs > 4000) lastBlinkMs = now;
-  } else {
-    bunnyMood = 0; // IDLE
-  }
+  if (now > blinkAtMs) { blinkUntilMs = now + 140; blinkAtMs = now + 2500 + random(0, 3000); }
+  if (now > earAtMs) { earTwitch = 0.35; earAtMs = now + 6000 + random(0, 5000); }
+  if (earTwitch > 0) earTwitch -= dt;
+  if (!petSleeping && petHappy > 80 && random(0, 1000) < 3) hopPet(46);
 
-  if (now - lastFrameMs >= 350) {
-    lastFrameMs = now;
-    bunnyFrame = (bunnyFrame + 1) % 2;
-    if (currentMode == 0 && !petSleeping && bunnyMood <= 2) {
-      tamaX += tamaDir * 4;
-      if (tamaX >= 142) { tamaX = 142; tamaDir = -1; }
-      if (tamaX <= 34)  { tamaX = 34;  tamaDir = 1; }
-    }
-    if (showHeart) {
-      heartYOffset += 3;
-      if (heartYOffset > 12) showHeart = 0;
-    }
-    if (!askKeyboardOpen && !menuOpen) drawBunny();
-    else if (askKeyboardOpen && !menuOpen) {
-      tft.fillRect(8, 38, 28, 22, colCard);
-      drawTamaSprite(10, 42, 1, bunnyFrame, 0);
+  if (ballActive) {
+    ballVy += 170.0 * dt; ballX += ballVx * dt; ballY += ballVy * dt;
+    if (ballY > PG - 3) { ballY = PG - 3; ballVy = -ballVy * 0.82 - 4; if (random(0, 10) < 5) hopPet(52); }
+    if (ballX < 7 || ballX > 57) { ballVx = -ballVx; ballX = clampf(ballX, 7, 57); }
+    petTx = clampf((ballX - 32.0) / 12.0, -1, 1); petTy = clampf((ballY - 38.0) / 12.0, -1, 1);
+    if (now > ballUntilMs) { ballActive = 0; petHappy = clampf(petHappy + 12, 0, 100); petEnergy = clampf(petEnergy - 10, 0, 100); }
+  } else if (petSleeping) { petTx = 0; petTy = 0; }
+  else if (now > lookUntilMs) { petTx = 0; petTy = 0; }
+  petLx += (petTx - petLx) * min(1.0, dt * 10.0);
+  petLy += (petTy - petLy) * min(1.0, dt * 10.0);
+
+  if (foodActive) {
+    foodY += 28.0 * dt;
+    if (foodY >= 36) {
+      foodActive = 0; petHunger = clampf(petHunger - 32, 0, 100); petHappy = clampf(petHappy + 3, 0, 100);
+      petMood = 3; moodUntilMs = now + 2200;
+      for (int i = 0; i < 4; i++) spawnPart(5, 32, 42, (random(0, 26) - 13), -14 - random(0, 10), 0.7);
     }
   }
+  if (petSleeping && random(0, 100) < 4) spawnPart(3, 42, 22, 5, -7, 2.2);
 
-  if (msgUntilMs > 0 && now >= msgUntilMs) {
-    msgUntilMs = 0;
-    if (!askKeyboardOpen && !menuOpen) drawBunnyCard();
+  for (int i = 0; i < 14; i++) {
+    if (pType[i] == 0) continue;
+    pAge[i] += dt; pX[i] += pVx[i] * dt; pY[i] += pVy[i] * dt;
+    if (pType[i] == 5) pVy[i] += 60.0 * dt;
+    if (pAge[i] >= pLife[i]) pType[i] = 0;
+  }
+
+  if (now - lastStatMs >= 1000) {
+    lastStatMs = now;
+    if (petSleeping) { petEnergy += 1.2; petHunger += 0.15; petHappy -= 0.05; }
+    else { petEnergy -= 0.15; petHunger += 0.35; petHappy -= 0.2 + (petHunger > 70 ? 0.3 : 0); }
+    petEnergy = clampf(petEnergy, 0, 100); petHunger = clampf(petHunger, 0, 100); petHappy = clampf(petHappy, 0, 100);
+    if (currentMode == 0 && !askKeyboardOpen && !menuOpen) drawHomeRightPanel();
+  }
+
+  if (now - lastDrawMs >= 55) {
+    lastDrawMs = now;
+    if (!askKeyboardOpen && !menuOpen) {
+      drawTama();
+      if (currentMode == 5) drawMusicViz();
+    }
   }
 
   // 5. Poll Touch
-  int tx = 0;
-  int ty = 0;
-  if (now - lastTouchMs > 220 && tft.getTouch(&tx, &ty)) {
+  int tx = 0, ty = 0;
+  if (now - lastTouchMs > 200 && tft.getTouch(&tx, &ty)) {
     lastTouchMs = now;
     handleTouch(tx, ty);
   }
